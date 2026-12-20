@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.tomato.downloader'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.tomato.downloader"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "2.5.2"
+
+        ndk {
+            // 只打包官方 Release 提供的两个 Android 架构
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            // 个人侧载使用：用 CI 自动生成的 debug key 签名，保证 APK 可直接安装
+            signingConfig signingConfigs.debug
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 必须解压到 nativeLibraryDir，App 才能直接执行内置的 Rust 可执行文件
+            useLegacyPackaging true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
