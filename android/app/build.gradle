@@ -47,4 +47,11 @@ android {
         abortOnError false
         checkReleaseBuilds false
     }
+
+    sourceSets {
+        main {
+            // 共享仓库根目录的 mobile/mobile.css，打包为 assets/mobile.css
+            assets.srcDirs += ['../../mobile']
+        }
+    }
 }

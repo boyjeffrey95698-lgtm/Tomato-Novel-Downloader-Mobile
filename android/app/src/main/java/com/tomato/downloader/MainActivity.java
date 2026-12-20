@@ -28,6 +28,11 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
 public class MainActivity extends Activity {
     private static final String TAG = "TomatoMain";
     private static final int REQ_NOTIFICATION = 100;
@@ -39,6 +44,7 @@ public class MainActivity extends Activity {
     private Button retryButton;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean webShown = false;
+    private String mobileCss = "";
     private int waitGeneration = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -54,6 +60,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setBackgroundColor(Color.WHITE);
         webView.setVisibility(View.INVISIBLE);
+        mobileCss = loadAsset("mobile.css");
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -96,6 +103,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 Log.d(TAG, "page finished: " + url);
+                injectMobileCss(view, url);
             }
         });
 
@@ -154,6 +162,36 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private String loadAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            Log.w(TAG, "asset not found: " + name, e);
+            return "";
+        }
+    }
+
+    private void injectMobileCss(WebView view, String url) {
+        if (mobileCss == null || mobileCss.isEmpty()) {
+            return;
+        }
+        if (url == null || !(url.contains("127.0.0.1") || url.contains("localhost"))) {
+            return;
+        }
+        String js = "(function(){var id='tnm-mobile-css';"
+                + "var s=document.getElementById(id);"
+                + "if(!s){s=document.createElement('style');s.id=id;"
+                + "(document.head||document.documentElement).appendChild(s);}"
+                + "s.textContent=" + JSONObject.quote(mobileCss) + ";})();";
+        view.evaluateJavascript(js, null);
     }
 
     private void requestNotificationPermissionIfNeeded() {

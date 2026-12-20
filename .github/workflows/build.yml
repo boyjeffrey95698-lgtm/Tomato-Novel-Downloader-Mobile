@@ -30,6 +30,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Pillow & generate app icons
+        run: |
+          python3 -m pip install --quiet --user pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/make_icons.py
+
       - name: Download official Android binaries
         run: |
           set -euo pipefail
@@ -86,6 +91,11 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Pillow & generate app icons
+        run: |
+          python3 -m pip install --quiet --user pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/make_icons.py
 
       - name: Prepare Rust toolchain
         run: |
@@ -197,6 +207,11 @@ jobs:
       - name: Show collected files
         run: find dist -maxdepth 3 -type f -exec ls -la {} +
 
+      - name: Install Pillow & regenerate app icons
+        run: |
+          python3 -m pip install --quiet --user pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/make_icons.py
+
       - name: Commit artifacts into repository
         run: |
           set -euo pipefail
@@ -210,23 +225,29 @@ jobs:
           cp -f "${files[@]}" releases/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add releases
+          git add releases ios/App/Assets.xcassets android/app/src/main/res/mipmap-*
           if git diff --cached --quiet; then
             echo "No artifact changes to commit"
           else
-            git commit -m "chore: update built artifacts (${TND_VERSION}) [skip ci]"
+            git commit -m "chore: update built artifacts & icons (${TND_VERSION}) [skip ci]"
             for i in 1 2 3; do
               git pull --rebase origin main && git push origin HEAD:main && break
               sleep 5
             done
           fi
 
-      - name: Publish to rolling prerelease
+      - name: Publish latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-latest
-          name: "Latest CI build"
-          body: "Automatically built from `main`. Assets are updated on every build."
+          name: "Tomato-Novel-Mobile v2.5.2"
+          body: |
+            Android APK + iOS 未签名 IPA，由 GitHub Actions 自动构建。
+
+            - **Android**：`TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
+            - **iOS**：`TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装）
+
+            基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 构建。
           files: dist/*
-          prerelease: true
-          make_latest: false
+          prerelease: false
+          make_latest: true

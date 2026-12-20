@@ -78,6 +78,25 @@ def main() -> int:
         )
         cargo.write_text(cargo_text, encoding="utf-8")
 
+    # 5) Append the shared mobile layout CSS to the embedded Web UI stylesheet
+    #    (APP_CSS = include_str!("templates/app.css") is compiled into the static lib).
+    mobile_css = pathlib.Path(__file__).resolve().parent.parent / "mobile" / "mobile.css"
+    app_css = src / "ui" / "web" / "templates" / "app.css"
+    if mobile_css.is_file() and app_css.is_file():
+        css = app_css.read_text(encoding="utf-8")
+        marker = "/* Tomato-Novel-Mobile: mobile layout patch */"
+        if marker not in css:
+            css += "\n\n" + marker + "\n" + mobile_css.read_text(encoding="utf-8") + "\n"
+            app_css.write_text(css, encoding="utf-8")
+            print("appended mobile.css ->", app_css)
+        else:
+            print("mobile.css already appended")
+    else:
+        print(
+            f"warning: mobile.css not applied (css={mobile_css.is_file()}, app_css={app_css.is_file()})",
+            file=sys.stderr,
+        )
+
     print("patched upstream source:", root)
     return 0
 

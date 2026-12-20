@@ -29,6 +29,8 @@
 │   ├── App/                      # Swift 源码、Info.plist、桥接头文件
 │   └── rust/ios_ffi.rs           # Rust 侧 FFI 入口（注入上游源码）
 ├── releases/                     # 最近一次构建的 APK / IPA（由 Actions 自动提交更新）
+├── mobile/mobile.css             # 移动端界面适配样式（iOS 追加进 app.css，Android 注入 WebView）
+├── scripts/make_icons.py         # 生成 iOS AppIcon 与 Android 各密度启动图标
 ├── scripts/prepare_ios_rust.py   # 把上游 main.rs 改造成 lib + FFI 的补丁脚本
 └── README.md
 ```
@@ -42,7 +44,7 @@
 | `android` | `ubuntu-latest` | `TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，debug key 签名，可直接安装） |
 | `ios` | `macos-15` | `TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名） |
 
-成功产物会更新到仓库 `releases/` 目录和 `build-latest` Prerelease 的 Assets；失败时 Job 会自动创建 Issue 附带日志尾部。
+成功产物会更新到仓库 `releases/` 目录和 `build-latest` 正式 Release（Latest）的 Assets；App 图标由 `scripts/make_icons.py` 在构建时生成并自动提交；失败时 Job 会自动创建 Issue 附带日志尾部。
 
 ### Android 实现要点
 
@@ -50,6 +52,8 @@
 - `ProcessBuilder` 启动参数：`--server --data-dir <filesDir>/tomato`，工作目录为 `filesDir`；环境变量 `CARGO=1` 让上游跳过启动时的 GitHub 自更新检查，`TOMATO_WEB_ADDR=127.0.0.1:18423`，`TMPDIR` 指向 App 缓存目录。
 - `ServerService`：`dataSync` 类型前台服务 + Partial WakeLock，退后台/息屏时保持服务与下载运行。
 - `DownloadHelper`：接管 WebView 的下载链接（带 WebView Cookie），保存到公共下载目录 `Download/TomatoNovel`（Android 10+ 走 MediaStore）。
+- 启动图标：`mipmap-anydpi-v26` 自适应图标 + 各密度 PNG（`ic_launcher / ic_launcher_round / ic_launcher_foreground`），由 `scripts/make_icons.py` 生成，桌面必定显示图标。
+- 移动端界面：`mobile/mobile.css` 作为 asset 打进 APK，`MainActivity` 在页面加载完成后注入，侧边栏变为顶部胶囊导航，长路径/URL 自动换行，表格在卡片内横向滚动，输入框 16px 防止聚焦缩放。
 - 最小系统 Android 8.0（API 26）。
 
 ### iOS 实现要点
@@ -60,6 +64,8 @@
   - 正文：需在 Web UI「配置 → API 列表」里填入可用的第三方 `api_endpoints` 才能下载（`use_official_api` 会被忽略）；
   - 搜索、段评不可用。
   - Android 版内置的是官方预编译二进制，不受此限制，搜索/正文开箱即用。
+- 启动图标：`App/Assets.xcassets/AppIcon.appiconset` 提供完整尺寸 AppIcon（含 1024×1024），已开启 `ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon` 并在 Info.plist 写入 `CFBundleIconName`，修复安装后桌面无图标的问题。
+- 移动端界面：`prepare_ios_rust.py` 会把 `mobile/mobile.css` 追加到上游 `app.css` 再编译进静态库，iOS 上直接生效，不再有文字溢出屏幕。
 - Swift 侧：App 启动后调 `tomato_ios_start(Documents 路径)`，轮询 `http://127.0.0.1:18423/` 就绪后 WKWebView 加载；`Content-Disposition: attachment` 响应交给 `WKDownload` 保存到 Documents；Info.plist 开启 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中查看。
 
 ## 本地构建
@@ -67,6 +73,8 @@
 ```bash
 # Android（需 JDK 17 + Android SDK + Gradle 8.7+）
 cd android
+# 生成图标（首次或改图标后执行一次）
+python3 ../scripts/make_icons.py
 # 先把官方二进制放到 app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libTomatoCore.so
 gradle assembleRelease
 

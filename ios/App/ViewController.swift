@@ -29,6 +29,9 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKDownloadDe
         webView.navigationDelegate = self
         webView.isHidden = true
         webView.backgroundColor = .white
+        webView.allowsBackForwardNavigationGestures = true
+        webView.scrollView.keyboardDismissMode = .interactive
+        webView.scrollView.contentInsetAdjustmentBehavior = .automatic
         view.addSubview(webView)
 
         activity.translatesAutoresizingMaskIntoConstraints = false
