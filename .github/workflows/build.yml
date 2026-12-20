@@ -1,0 +1,203 @@
+name: Build Android APK & iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TND_VERSION: "v2.5.2"
+  ANDROID_ARM64_SHA256: "d78bf76aac0e83a42f99ac914b55df84d7d50c784d32753e5a041a2abfbd4bc9"
+  ANDROID_ARM32_SHA256: "386fa55e1a47214fb3100008547d708db8f5624701902f0dd3dec6fb7bb2fa43"
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download official Android binaries
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/jniLibs/armeabi-v7a
+          curl -fL --retry 3 --retry-delay 5 -o android/app/src/main/jniLibs/arm64-v8a/libTomatoCore.so \
+            "https://github.com/zhongbai2333/Tomato-Novel-Downloader/releases/download/${TND_VERSION}/TomatoNovelDownloader-Android_arm64-${TND_VERSION}"
+          curl -fL --retry 3 --retry-delay 5 -o android/app/src/main/jniLibs/armeabi-v7a/libTomatoCore.so \
+            "https://github.com/zhongbai2333/Tomato-Novel-Downloader/releases/download/${TND_VERSION}/TomatoNovelDownloader-Android_arm32-${TND_VERSION}"
+          echo "${ANDROID_ARM64_SHA256}  android/app/src/main/jniLibs/arm64-v8a/libTomatoCore.so" | sha256sum -c -
+          echo "${ANDROID_ARM32_SHA256}  android/app/src/main/jniLibs/armeabi-v7a/libTomatoCore.so" | sha256sum -c -
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build-android.log"
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist/android
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "dist/android/TomatoNovelDownloader-Android-${TND_VERSION}.apk"
+          ls -la dist/android
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: android-apk
+          path: dist/android/*.apk
+
+      - name: Report build failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          BODY_FILE="$RUNNER_TEMP/failure.md"
+          {
+            echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '```'
+            tail -n 150 "$GITHUB_WORKSPACE/build-android.log" 2>/dev/null || echo "no gradle log captured"
+            echo '```'
+          } > "$BODY_FILE"
+          gh issue create --title "Android build failed (run ${{ github.run_number }})" --body-file "$BODY_FILE" || true
+
+  ios:
+    name: iOS IPA (unsigned)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare Rust toolchain
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup target add aarch64-apple-ios
+          rustc --version
+          cargo --version
+
+      - name: Fetch upstream source & apply iOS patch
+        run: |
+          set -euo pipefail
+          mkdir -p rust
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/tnd.tar.gz" \
+            "https://github.com/zhongbai2333/Tomato-Novel-Downloader/archive/refs/tags/${TND_VERSION}.tar.gz"
+          tar -xzf "$RUNNER_TEMP/tnd.tar.gz" -C rust
+          mv "rust/Tomato-Novel-Downloader-${TND_VERSION#v}" rust/tnd
+          cp rust/tnd/Cargo_no_official.toml rust/tnd/Cargo.toml
+          python3 scripts/prepare_ios_rust.py rust/tnd ios/rust/ios_ffi.rs
+
+      - name: Build Rust static library for iOS
+        working-directory: rust/tnd
+        run: |
+          set -o pipefail
+          cargo build --release --lib --target aarch64-apple-ios \
+            --no-default-features --features no-official-api,docker 2>&1 | tee "$GITHUB_WORKSPACE/build-ios-rust.log"
+
+      - name: Install xcodegen
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+
+      - name: Build iOS app (unsigned)
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          mkdir -p lib
+          cp ../rust/tnd/target/aarch64-apple-ios/release/libtomato_core.a lib/libtomato_core.a
+          xcodegen generate
+          set -o pipefail
+          xcodebuild \
+            -project TomatoNovelDownloader.xcodeproj \
+            -scheme TomatoNovelDownloader \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee "$GITHUB_WORKSPACE/build-ios-xcode.log"
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="ios/build/Build/Products/Release-iphoneos/TomatoNovelDownloader.app"
+          test -d "$APP"
+          rm -rf dist/ios && mkdir -p dist/ios/Payload
+          cp -R "$APP" dist/ios/Payload/
+          cd dist/ios
+          zip -qry "../TomatoNovelDownloader-iOS-${TND_VERSION}-unsigned.ipa" Payload
+          cd ../..
+          ls -la dist/*.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: ios-ipa-unsigned
+          path: dist/*.ipa
+
+      - name: Report build failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          BODY_FILE="$RUNNER_TEMP/failure.md"
+          {
+            echo "Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '### Rust log'
+            echo '```'
+            tail -n 120 "$GITHUB_WORKSPACE/build-ios-rust.log" 2>/dev/null || echo "no rust log captured"
+            echo '```'
+            echo '### Xcode log'
+            echo '```'
+            tail -n 200 "$GITHUB_WORKSPACE/build-ios-xcode.log" 2>/dev/null || echo "no xcode log captured"
+            echo '```'
+          } > "$BODY_FILE"
+          gh issue create --title "iOS build failed (run ${{ github.run_number }})" --body-file "$BODY_FILE" || true
+
+  publish:
+    name: Publish release assets
+    needs: [android, ios]
+    if: always() && (needs.android.result == 'success' || needs.ios.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Show collected files
+        run: find dist -maxdepth 3 -type f -exec ls -la {} +
+
+      - name: Publish to rolling prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-latest
+          name: "Latest CI build"
+          body: "Automatically built from `main`. Assets are updated on every build."
+          files: dist/*
+          prerelease: true
+          make_latest: false

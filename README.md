@@ -1,2 +1,70 @@
-# Tomato-Novel-Mobile
-番茄小说下载器 Android APK / iOS IPA 套壳（基于 zhongbai2333/Tomato-Novel-Downloader v2.5.2）
+# Tomato-Novel-Mobile（番茄小说下载器 · 安卓 APK / iOS IPA 套壳）
+
+把 [zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader)（v2.5.2，Rust 重写版）封装成手机 App：
+
+- **Android**：WebView 套壳，内置官方 Android 原生二进制（`TomatoNovelDownloader-Android_arm64 / arm32`），App 启动时在本地 `127.0.0.1:18423` 拉起 `--server` Web UI，用 WebView 打开；前台服务保活，下载文件保存到系统「下载/TomatoNovel」。
+- **iOS**：把上游源码编译为 iOS 静态库（`aarch64-apple-ios`），暴露 `tomato_ios_start()` C 接口，Swift WKWebView 套壳 App 进程内启动本地 axum 服务；未签名 IPA，需要自签（Sideloadly / AltStore / SideStore 等）。
+
+## 目录结构
+
+```
+.
+├── .github/workflows/build.yml   # 自动构建 APK + 未签名 IPA，产物发布到 build-latest Release
+├── android/                      # Android 套壳工程（Gradle 8.7 + AGP 8.5.2，无第三方依赖）
+├── ios/                          # iOS 套壳工程（XcodeGen 生成 Xcode 工程）
+│   ├── project.yml
+│   ├── App/                      # Swift 源码、Info.plist、桥接头文件
+│   └── rust/ios_ffi.rs           # Rust 侧 FFI 入口（注入上游源码）
+├── scripts/prepare_ios_rust.py   # 把上游 main.rs 改造成 lib + FFI 的补丁脚本
+└── README.md
+```
+
+## 构建（GitHub Actions）
+
+推送到 `main` 后自动运行 `.github/workflows/build.yml`：
+
+| Job | Runner | 产物 |
+| --- | --- | --- |
+| `android` | `ubuntu-latest` | `TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，debug key 签名，可直接安装） |
+| `ios` | `macos-14` | `TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名） |
+
+成功产物会更新到 `build-latest` Prerelease 的 Assets；失败时 Job 会自动创建 Issue 附带日志尾部。
+
+### Android 实现要点
+
+- 官方 Android 二进制从上游 Release 下载并校验 SHA-256，重命名为 `jniLibs/<abi>/libTomatoCore.so` 打包；`useLegacyPackaging=true` + `extractNativeLibs=true` 保证它被解压到 `nativeLibraryDir` 并可直接 `exec`（Android 10+ 的 W^X 限制只针对可写目录）。
+- `ProcessBuilder` 启动参数：`--server --data-dir <filesDir>/tomato`，工作目录为 `filesDir`；环境变量 `CARGO=1` 让上游跳过启动时的 GitHub 自更新检查，`TOMATO_WEB_ADDR=127.0.0.1:18423`，`TMPDIR` 指向 App 缓存目录。
+- `ServerService`：`dataSync` 类型前台服务 + Partial WakeLock，退后台/息屏时保持服务与下载运行。
+- `DownloadHelper`：接管 WebView 的下载链接（带 WebView Cookie），保存到公共下载目录 `Download/TomatoNovel`（Android 10+ 走 MediaStore）。
+- 最小系统 Android 8.0（API 26）。
+
+### iOS 实现要点
+
+- 上游 `src/main.rs` → `src/lib.rs`，暴露 `cli_main_from(args)`；新增 `src/ios_ffi.rs`（`tomato_ios_start(data_dir)` 起 `--server` 线程）；Cargo 增加 `[lib] crate-type = ["rlib", "staticlib"]`。
+- 构建使用 `Cargo_no_official.toml`（`no-official-api` 模式）+ `docker` feature（禁用自更新）。⚠️ **上游默认的 `official-api` 依赖是非开源的 `Tomato-Novel-Official-API` crate，公开源码无法编译官方 API 模式**。因此 iOS 版：
+  - 目录/书籍信息：网页解析可用；
+  - 正文：需在 Web UI「配置 → API 列表」里填入可用的第三方 `api_endpoints` 才能下载（`use_official_api` 会被忽略）；
+  - 搜索、段评不可用。
+  - Android 版内置的是官方预编译二进制，不受此限制，搜索/正文开箱即用。
+- Swift 侧：App 启动后调 `tomato_ios_start(Documents 路径)`，轮询 `http://127.0.0.1:18423/` 就绪后 WKWebView 加载；`Content-Disposition: attachment` 响应交给 `WKDownload` 保存到 Documents；Info.plist 开启 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中查看。
+
+## 本地构建
+
+```bash
+# Android（需 JDK 17 + Android SDK + Gradle 8.7+）
+cd android
+# 先把官方二进制放到 app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libTomatoCore.so
+gradle assembleRelease
+
+# iOS（需 macOS + Xcode + Rust）
+# 见 .github/workflows/build.yml 的 ios job 步骤
+```
+
+## 安装与签名
+
+- **APK**：直接安装即可（debug 签名）。部分手机需要允许「安装未知来源应用」。
+- **IPA**：未签名包不能直接安装，用 Sideloadly / AltStore / SideStore 等自签工具注入 Apple ID 后安装（免费账号 7 天需续签，付费开发者账号 1 年）。
+
+## 免责声明
+
+本项目仅为学习 Rust 网络爬虫 / 移动端封装技术之用途。下载内容仅供个人阅读，请勿传播；一切版权与法律责任由使用者自行承担，与上游作者及本项目无关。上游代码采用 MIT 许可。
