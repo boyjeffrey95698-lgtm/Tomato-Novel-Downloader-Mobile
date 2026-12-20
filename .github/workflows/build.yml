@@ -183,6 +183,11 @@ jobs:
     if: always() && (needs.android.result == 'success' || needs.ios.result == 'success')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -191,6 +196,30 @@ jobs:
 
       - name: Show collected files
         run: find dist -maxdepth 3 -type f -exec ls -la {} +
+
+      - name: Commit artifacts into repository
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.apk dist/*.ipa)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No artifacts to commit"
+            exit 0
+          fi
+          mkdir -p releases
+          cp -f "${files[@]}" releases/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add releases
+          if git diff --cached --quiet; then
+            echo "No artifact changes to commit"
+          else
+            git commit -m "chore: update built artifacts (${TND_VERSION}) [skip ci]"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin HEAD:main && break
+              sleep 5
+            done
+          fi
 
       - name: Publish to rolling prerelease
         uses: softprops/action-gh-release@v2

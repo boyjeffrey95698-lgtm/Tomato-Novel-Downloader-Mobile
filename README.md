@@ -1,5 +1,18 @@
 # Tomato-Novel-Mobile（番茄小说下载器 · 安卓 APK / iOS IPA 套壳）
 
+[![Upstream](https://img.shields.io/badge/Upstream-%40zhongbai2333%2FTomato--Novel--Downloader-blue?logo=github)](https://github.com/zhongbai2333/Tomato-Novel-Downloader)
+
+> **上游项目**：本项目基于 [@zhongbai2333](https://github.com/zhongbai2333) 的 **[Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader)**（v2.5.2，Rust 重写版番茄小说下载器）改造而来。核心下载引擎、Web UI、配置格式均来自上游，本仓库只做 Android / iOS 移动端封装与自动构建，版权与主要功劳归上游作者所有。原项目支持 Windows / Linux / macOS / Android 命令行，本项目让它能在手机上以 App 形式直接使用。
+
+## 下载安装包
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Android | [`releases/TomatoNovelDownloader-Android-v2.5.2.apk`](releases/TomatoNovelDownloader-Android-v2.5.2.apk) | 8.27 MB，内置 arm64-v8a + armeabi-v7a 官方核心，可直接安装（Android 8.0+） |
+| iOS | [`releases/TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`](releases/TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa) | 5.74 MB，arm64，**未签名**，需用 Sideloadly / AltStore / SideStore 自签安装（iOS 15+） |
+
+两个文件同时保存在仓库 `releases/` 目录和 `build-latest` Release 附件里，每次推送 `main` 自动重新构建并覆盖更新。
+
 把 [zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader)（v2.5.2，Rust 重写版）封装成手机 App：
 
 - **Android**：WebView 套壳，内置官方 Android 原生二进制（`TomatoNovelDownloader-Android_arm64 / arm32`），App 启动时在本地 `127.0.0.1:18423` 拉起 `--server` Web UI，用 WebView 打开；前台服务保活，下载文件保存到系统「下载/TomatoNovel」。
@@ -15,6 +28,7 @@
 │   ├── project.yml
 │   ├── App/                      # Swift 源码、Info.plist、桥接头文件
 │   └── rust/ios_ffi.rs           # Rust 侧 FFI 入口（注入上游源码）
+├── releases/                     # 最近一次构建的 APK / IPA（由 Actions 自动提交更新）
 ├── scripts/prepare_ios_rust.py   # 把上游 main.rs 改造成 lib + FFI 的补丁脚本
 └── README.md
 ```
@@ -26,9 +40,9 @@
 | Job | Runner | 产物 |
 | --- | --- | --- |
 | `android` | `ubuntu-latest` | `TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，debug key 签名，可直接安装） |
-| `ios` | `macos-14` | `TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名） |
+| `ios` | `macos-15` | `TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名） |
 
-成功产物会更新到 `build-latest` Prerelease 的 Assets；失败时 Job 会自动创建 Issue 附带日志尾部。
+成功产物会更新到仓库 `releases/` 目录和 `build-latest` Prerelease 的 Assets；失败时 Job 会自动创建 Issue 附带日志尾部。
 
 ### Android 实现要点
 
