@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tomato-Novel-Mobile — mobile layout patch
+   Tomato Novel Downloader Mobile — mobile layout patch
    Shared by the iOS (appended to upstream app.css) and Android (injected by
    MainActivity from assets/mobile.css) wrappers. Keeps the upstream Web UI
    untouched while making it fit phone screens without overflowing text.
@@ -89,9 +89,10 @@ button,
   .brand {
     grid-area: brand;
     min-width: 0;
+    overflow: hidden;
     padding: 10px 14px 6px;
     gap: 8px;
-    font-size: 1.02rem;
+    font-size: 0.9rem;
     border-bottom: none;
     white-space: nowrap;
   }
