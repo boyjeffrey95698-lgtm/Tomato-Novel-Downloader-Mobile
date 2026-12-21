@@ -49,17 +49,48 @@ PREFIX = """/* Tomato-Novel-Mobile: Android compatibility build of upstream app.
 """
 
 
+MOBILE_UI_PATCH = """// Tomato-Novel-Mobile: make Search the default home section and move Status to the end.
+(function () {
+  try {
+    var nav = document.querySelector('.nav');
+    var statusLink = nav && nav.querySelector('a[href="#status"]');
+    if (nav && statusLink && statusLink !== nav.lastElementChild) nav.appendChild(statusLink);
+    var main = document.querySelector('main.main-content');
+    var statusSec = document.getElementById('status');
+    if (main && statusSec && statusSec !== main.lastElementChild) main.appendChild(statusSec);
+    var links = document.querySelectorAll('.nav a');
+    var secs = document.querySelectorAll('.section');
+    for (var i = 0; i < links.length; i++) {
+      links[i].classList.toggle('active', links[i].getAttribute('href') === '#search');
+    }
+    for (var j = 0; j < secs.length; j++) {
+      secs[j].classList.toggle('active', secs[j].id === 'search');
+    }
+    if (!window.location.hash || window.location.hash === '#status') {
+      window.location.hash = '#search';
+    }
+  } catch (e) {}
+})();
+"""
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     src = pathlib.Path(sys.argv[1]).resolve()
     out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path(__file__).resolve().parent.parent / "mobile" / "app.android.js"
     out.parent.mkdir(parents=True, exist_ok=True)
+    source = src.read_text(encoding="utf-8")
+    source = source.replace("if (!hash) hash = '#status';", "if (!hash) hash = '#search';", 1)
+    source = source.replace("if (hint) hint.textContent = '已是最新版本';", "if (hint) hint.textContent = '已是最新封装版';", 1)
+    source += "\n\n" + MOBILE_UI_PATCH + "\n"
     with tempfile.TemporaryDirectory() as td:
+        tmp_in = pathlib.Path(td) / "app.input.js"
         tmp_out = pathlib.Path(td) / "app.esbuild.js"
+        tmp_in.write_text(source, encoding="utf-8")
         subprocess.run(
             [
-                "npx", "--yes", "esbuild@0.24.0", str(src),
+                "npx", "--yes", "esbuild@0.24.0", str(tmp_in),
                 "--target=chrome61", "--format=iife",
                 "--outfile=" + str(tmp_out),
             ],

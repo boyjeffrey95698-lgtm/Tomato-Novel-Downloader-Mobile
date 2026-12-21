@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-final class ViewController: UIViewController, WKNavigationDelegate, WKDownloadDelegate {
+final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
 
     private var webView: WKWebView!
     private let activity = UIActivityIndicatorView(style: .large)
@@ -23,10 +23,15 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKDownloadDe
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
+        let wrapperScript = WKUserScript(source: "document.documentElement.classList.add('tnm-ios');",
+                                         injectionTime: .atDocumentEnd,
+                                         forMainFrameOnly: true)
+        config.userContentController.addUserScript(wrapperScript)
 
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.isHidden = true
         webView.backgroundColor = .white
         webView.allowsBackForwardNavigationGestures = true
@@ -217,5 +222,22 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKDownloadDe
                 alert.dismiss(animated: true)
             }
         }
+    }
+
+    // MARK: - WKUIDelegate
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let alert = UIAlertController(title: "提示", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler() })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let alert = UIAlertController(title: "请确认", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
+        present(alert, animated: true)
     }
 }
