@@ -1,9 +1,10 @@
 import UIKit
 import WebKit
 
-final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
 
     private var webView: WKWebView!
+    private var downloadScriptHandler: WeakScriptMessageHandler?
     private let activity = UIActivityIndicatorView(style: .large)
     private let statusLabel = UILabel()
     private let retryButton = UIButton(type: .system)
@@ -27,6 +28,13 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
                                          injectionTime: .atDocumentEnd,
                                          forMainFrameOnly: true)
         config.userContentController.addUserScript(wrapperScript)
+        config.userContentController.addUserScript(WKUserScript(
+            source: ViewController.downloadBridgeScript,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true))
+        let downloadHandler = WeakScriptMessageHandler(self)
+        downloadScriptHandler = downloadHandler
+        config.userContentController.add(downloadHandler, name: "tnmDownload")
 
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -72,6 +80,142 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     deinit {
         pollTimer?.invalidate()
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "tnmDownload")
+    }
+
+    private static let downloadBridgeScript = """
+    (function () {
+      if (window.__tnmDownloadBridgeInstalled) return;
+      window.__tnmDownloadBridgeInstalled = true;
+      document.addEventListener('click', function (e) {
+        var target = e.target;
+        var link = target && target.closest ? target.closest('a[href]') : null;
+        if (!link) return;
+        var url;
+        try {
+          url = new URL(link.getAttribute('href') || '', window.location.href);
+        } catch (err) {
+          return;
+        }
+        var sameHost = (url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.host === window.location.host);
+        var isDownload = url.pathname.indexOf('/download/') !== -1 || url.pathname.indexOf('/download-zip/') !== -1;
+        if (!sameHost || !isDownload) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          window.webkit.messageHandlers.tnmDownload.postMessage({ url: url.href });
+        } catch (err) {}
+      }, true);
+    })();
+    """
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "tnmDownload",
+              let body = message.body as? [String: Any],
+              let raw = body["url"] as? String,
+              let url = URL(string: raw),
+              let host = url.host,
+              host == "127.0.0.1" || host == "localhost" else {
+            return
+        }
+        startNativeDownload(url: url)
+    }
+
+    private func startNativeDownload(url: URL) {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 600
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        URLSession.shared.downloadTask(with: request) { [weak self] tempURL, response, error in
+            guard let self = self else { return }
+            if let error = error {
+                self.showToast("下载失败：\(error.localizedDescription)")
+                return
+            }
+            guard let http = response as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode),
+                  let tempURL = tempURL else {
+                let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+                self.showToast("下载失败：服务器返回异常（\(code)）")
+                return
+            }
+            let name = self.resolvedDownloadFilename(response: response, url: url)
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let dest = self.uniqueDestination(in: docs, filename: name)
+            do {
+                try FileManager.default.moveItem(at: tempURL, to: dest)
+                self.showToast("下载完成，已保存到「文件」App → 我的 iPhone → 番茄小说下载器")
+            } catch {
+                self.showToast("保存文件失败：\(error.localizedDescription)")
+            }
+        }.resume()
+    }
+
+    private func resolvedDownloadFilename(response: URLResponse?, url: URL) -> String {
+        var name = ""
+        if let http = response as? HTTPURLResponse,
+           let cd = http.value(forHTTPHeaderField: "Content-Disposition") {
+            let source = cd as NSString
+            let starPattern = "filename\\*\\s*=\\s*UTF-8''([^;]+)"
+            if let regex = try? NSRegularExpression(pattern: starPattern, options: [.caseInsensitive]),
+               let match = regex.firstMatch(in: cd, range: NSRange(location: 0, length: source.length)),
+               match.numberOfRanges > 1 {
+                let raw = source.substring(with: match.range(at: 1))
+                name = raw.removingPercentEncoding ?? raw
+            }
+            if name.isEmpty,
+               let regex = try? NSRegularExpression(pattern: "filename\\s*=\\s*\"?([^\";]+)\"?", options: [.caseInsensitive]),
+               let match = regex.firstMatch(in: cd, range: NSRange(location: 0, length: source.length)),
+               match.numberOfRanges > 1 {
+                let raw = source.substring(with: match.range(at: 1))
+                name = raw.removingPercentEncoding ?? raw
+            }
+        }
+        if name.isEmpty {
+            name = url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent
+        }
+        if name.isEmpty ||
+            ["/", "download", "download-zip"].contains(name.lowercased()) {
+            name = "download"
+        }
+        // Strip path separators and control characters so the file always lands
+        // directly inside the app's Documents directory.
+        name = name
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty || name == "." || name == ".." {
+            name = "download"
+        }
+        if name.lowercased() == "download" && url.path.contains("/download-zip/") {
+            name = "download.zip"
+        }
+        if url.path.contains("/download-zip/") && (name as NSString).pathExtension.isEmpty {
+            name += ".zip"
+        }
+        return name
+    }
+
+    private func uniqueDestination(in directory: URL, filename: String) -> URL {
+        let fm = FileManager.default
+        var candidate = directory.appendingPathComponent(filename)
+        if !fm.fileExists(atPath: candidate.path) {
+            return candidate
+        }
+        let ns = filename as NSString
+        let ext = ns.pathExtension
+        let base = ns.deletingPathExtension
+        var index = 1
+        while true {
+            let nextName = ext.isEmpty ? "\(base) (\(index))" : "\(base) (\(index)).\(ext)"
+            candidate = directory.appendingPathComponent(nextName)
+            if !fm.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            index += 1
+        }
     }
 
     private func documentsPath() -> String {
@@ -200,9 +344,15 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let name = suggestedFilename.isEmpty ? "download" : suggestedFilename
-        let dest = docs.appendingPathComponent(name)
-        try? FileManager.default.removeItem(at: dest)
+        var name = suggestedFilename.trimmingCharacters(in: .whitespacesAndNewlines)
+        name = name
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+        if name.isEmpty || name == "." || name == ".." {
+            name = "download"
+        }
+        let dest = uniqueDestination(in: docs, filename: name)
         completionHandler(dest)
     }
 
@@ -239,5 +389,18 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
         alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
         present(alert, animated: true)
+    }
+}
+
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var delegate: WKScriptMessageHandler?
+
+    init(_ delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+    }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        delegate?.userContentController(userContentController, didReceive: message)
     }
 }

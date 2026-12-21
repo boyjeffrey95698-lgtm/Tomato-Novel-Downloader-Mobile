@@ -89,10 +89,9 @@ button,
   .brand {
     grid-area: brand;
     min-width: 0;
-    overflow: hidden;
     padding: 10px 14px 6px;
     gap: 8px;
-    font-size: 0.9rem;
+    font-size: 1.02rem;
     border-bottom: none;
     white-space: nowrap;
   }
@@ -198,6 +197,7 @@ button,
 
   /* ---------- Rows & inline info ---------- */
   .row {
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 12px;
   }
@@ -270,51 +270,158 @@ button,
     white-space: nowrap;
   }
 
-  /* ---------- Tables: scroll inside the rounded container ---------- */
+  /* ---------- Tables: stack each row as a card, no horizontal scrolling ---------- */
   .table-wrap {
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border-radius: var(--tnm-radius);
+    overflow-x: visible;
+    overflow-y: visible;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
     margin-bottom: 14px;
   }
 
   .table {
+    display: block;
     width: 100%;
-    font-size: 0.85rem;
+    min-width: 0 !important;
+    max-width: 100%;
+    font-size: 0.86rem;
+    border-collapse: separate;
   }
 
-  .table th {
-    padding: 9px 10px;
-    font-size: 0.74rem;
+  .table thead {
+    display: none;
+  }
+
+  .table tbody {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .table tr {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .table tr:last-child {
+    margin-bottom: 0;
   }
 
   .table td {
-    padding: 10px;
+    display: block;
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 30px;
+    padding: 5px 0 5px 76px;
+    border: none;
+    text-align: left;
     white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: 0.86rem;
+    line-height: 1.6;
   }
 
-  #jobs .table-wrap .table,
-  #history .table-wrap .table,
-  #updates .table-wrap .table {
-    min-width: 640px;
+  .table td::before {
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 68px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.8;
+    text-align: left;
+    white-space: nowrap;
+    content: "";
   }
 
-  #search .table-wrap .table {
-    min-width: 480px;
+  .table td code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-all;
   }
 
-  #library .table-wrap .table {
-    min-width: 100%;
+  .table tr:hover td {
+    background: transparent;
   }
 
-  .col-action-sm {
-    width: 76px;
+  #search .table td:nth-child(1)::before { content: "书名"; }
+  #search .table td:nth-child(2)::before { content: "作者"; }
+  #search .table td:nth-child(3)::before { content: "Book ID"; }
+  #search .table td:nth-child(4)::before { content: "操作"; }
+
+  #jobs .table td:nth-child(1)::before { content: "Job ID"; }
+  #jobs .table td:nth-child(2)::before { content: "书名"; }
+  #jobs .table td:nth-child(3)::before { content: "状态"; }
+  #jobs .table td:nth-child(4)::before { content: "进度"; }
+  #jobs .table td:nth-child(5)::before { content: "操作"; }
+
+  #history .table td:nth-child(1)::before { content: "时间"; }
+  #history .table td:nth-child(2)::before { content: "书名"; }
+  #history .table td:nth-child(3)::before { content: "作者"; }
+  #history .table td:nth-child(4)::before { content: "Book ID"; }
+  #history .table td:nth-child(5)::before { content: "进度"; }
+  #history .table td:nth-child(6)::before { content: "状态"; }
+
+  #updates .table td:nth-child(1)::before { content: "书名"; }
+  #updates .table td:nth-child(2)::before { content: "Book ID"; }
+  #updates .table td:nth-child(3)::before { content: "本地"; }
+  #updates .table td:nth-child(4)::before { content: "远端"; }
+  #updates .table td:nth-child(5)::before { content: "新章节"; }
+  #updates .table td:nth-child(6)::before { content: "失败"; }
+  #updates .table td:nth-child(7)::before { content: "操作"; }
+
+  #library .table td:nth-child(1)::before { content: "文件名"; }
+  #library .table td:nth-child(2)::before { content: "大小"; }
+  #library .table td:nth-child(3)::before { content: "修改时间"; }
+  #library .table td:nth-child(4)::before { content: "操作"; }
+
+  .table .empty-row {
+    padding: 0;
+    box-shadow: none;
   }
 
+  .table .empty-row td {
+    padding: 18px 8px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  .table .empty-row td::before,
+  .table td[colspan]::before,
+  .search-loading-row td::before,
+  .search-empty-row td::before,
+  .search-error-row td::before {
+    display: none;
+  }
+
+  .table td[colspan],
+  .search-loading-row td,
+  .search-empty-row td,
+  .search-error-row td {
+    padding: 16px 8px !important;
+    text-align: center;
+  }
+
+  .col-action-sm,
   .col-action-md {
-    width: 92px;
+    width: auto;
   }
 
   /* ---------- Config page ---------- */
