@@ -2,7 +2,9 @@ package com.tomato.downloader;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -11,18 +13,23 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -30,8 +37,12 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String TAG = "TomatoMain";
@@ -45,6 +56,7 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean webShown = false;
     private String mobileCss = "";
+    private String patchedAppJs = "";
     private int waitGeneration = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -61,6 +73,7 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(Color.WHITE);
         webView.setVisibility(View.INVISIBLE);
         mobileCss = loadAsset("mobile.css");
+        patchedAppJs = loadAsset("app.android.js");
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -79,12 +92,104 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(android.webkit.ConsoleMessage consoleMessage) {
-                Log.d(TAG, "console: " + consoleMessage.message());
+                Log.d(TAG, "console[" + consoleMessage.messageLevel() + "]: " + consoleMessage.message());
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("提示")
+                        .setMessage(message == null ? "" : message)
+                        .setPositiveButton("确定", (dialog, which) -> result.confirm())
+                        .setOnCancelListener(dialog -> result.confirm())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("请确认")
+                        .setMessage(message == null ? "" : message)
+                        .setPositiveButton("确定", (dialog, which) -> result.confirm())
+                        .setNegativeButton("取消", (dialog, which) -> result.cancel())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message, String defaultValue,
+                                      final JsPromptResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
+                final EditText input = new EditText(MainActivity.this);
+                input.setInputType(InputType.TYPE_CLASS_TEXT);
+                input.setSingleLine(false);
+                if (defaultValue != null) {
+                    input.setText(defaultValue);
+                    input.setSelection(input.getText().length());
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(message == null || message.isEmpty() ? "输入" : message)
+                        .setView(input)
+                        .setPositiveButton("确定", (dialog, which) -> result.confirm(input.getText().toString()))
+                        .setNegativeButton("取消", (dialog, which) -> result.cancel())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
                 return true;
             }
         });
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null) {
+                    String host = uri.getHost();
+                    String path = uri.getPath();
+                    boolean local = "127.0.0.1".equals(host) || "localhost".equals(host);
+                    boolean isAppJs = path != null && (path.equals("/assets/app.js") || path.endsWith("/assets/app.js"));
+                    if (local && isAppJs && patchedAppJs != null && !patchedAppJs.isEmpty()) {
+                        try {
+                            Map<String, String> headers = new HashMap<>();
+                            headers.put("Cache-Control", "no-cache");
+                            headers.put("Content-Type", "application/javascript; charset=utf-8");
+                            return new WebResourceResponse(
+                                    "application/javascript", "UTF-8", 200, "OK", headers,
+                                    new ByteArrayInputStream(patchedAppJs.getBytes(StandardCharsets.UTF_8)));
+                        } catch (Exception e) {
+                            Log.w(TAG, "serve patched app.js failed, fallback to upstream", e);
+                        }
+                    }
+                    // 安卓封装版不再请求上游 GitHub API 检查更新，避免国内网络超时报错。
+                    if (local && "/api/app_update".equals(path)) {
+                        String json = "{\"current\":\"2.5.2\",\"current_tag\":\"v2.5.2\","
+                                + "\"latest_tag\":\"v2.5.2\",\"latest_name\":\"Tomato-Novel-Mobile\","
+                                + "\"latest_body\":\"安卓封装版由 Tomato-Novel-Mobile 项目发布，更新请查看项目 GitHub Releases。\","
+                                + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Mobile/releases/latest\","
+                                + "\"published_at\":null,\"has_update\":false,\"has_hotfix\":false,\"docker_build\":false}";
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Cache-Control", "no-store");
+                        headers.put("Content-Type", "application/json; charset=utf-8");
+                        return new WebResourceResponse("application/json", "UTF-8", 200, "OK", headers,
+                                new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -103,7 +208,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 Log.d(TAG, "page finished: " + url);
-                injectMobileCss(view, url);
+                injectMobileEnhancements(view, url);
             }
         });
 
@@ -179,19 +284,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void injectMobileCss(WebView view, String url) {
-        if (mobileCss == null || mobileCss.isEmpty()) {
-            return;
-        }
+    private void injectMobileEnhancements(WebView view, String url) {
         if (url == null || !(url.contains("127.0.0.1") || url.contains("localhost"))) {
             return;
         }
-        String js = "(function(){var id='tnm-mobile-css';"
-                + "var s=document.getElementById(id);"
-                + "if(!s){s=document.createElement('style');s.id=id;"
-                + "(document.head||document.documentElement).appendChild(s);}"
-                + "s.textContent=" + JSONObject.quote(mobileCss) + ";})();";
-        view.evaluateJavascript(js, null);
+        StringBuilder js = new StringBuilder();
+        js.append("(function(){");
+        if (mobileCss != null && !mobileCss.isEmpty()) {
+            js.append("var id='tnm-mobile-css';").append("var s=document.getElementById(id);").append("if(!s){s=document.createElement('style');s.id=id;").append("(document.head||document.documentElement).appendChild(s);}").append("s.textContent=").append(JSONObject.quote(mobileCss)).append(";");
+        }
+        js.append("document.documentElement.classList.add('tnm-android');");
+        // 上游 IID 注册失败时会弹全屏模态框挡住整个页面；安卓端改为只保留页面内的提示卡片。
+        js.append("try{window.showIidWarningModal=function(){};}catch(e){}").append("var im=document.getElementById('iidWarningModal');").append("if(im){im.classList.add('hidden');}").append("if(document.body){document.body.style.overflow='';}");
+        // 上游的“检查程序更新/执行自更新”检查的是上游仓库，且无法替换 APK 内的二进制；改为封装版说明。
+        js.append("var ub=document.getElementById('appUpdateBanner');").append("if(ub){ub.classList.add('hidden');}").append("var ob=document.getElementById('appUpdateCheck');").append("if(ob&&ob.parentNode){").append("var nb=ob.cloneNode(true);").append("nb.textContent='检查封装版更新';").append("nb.disabled=false;").append("ob.parentNode.replaceChild(nb,ob);").append("nb.addEventListener('click',function(e){").append("if(e){e.preventDefault();}").append("var h=document.getElementById('appUpdateHint');").append("if(h){h.textContent='当前为安卓封装版 v2.5.2（基于上游 Tomato-Novel-Downloader v2.5.2）。更新由 Tomato-Novel-Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}").append("});}");
+        js.append("})();");
+        view.evaluateJavascript(js.toString(), null);
     }
 
     private void requestNotificationPermissionIfNeeded() {

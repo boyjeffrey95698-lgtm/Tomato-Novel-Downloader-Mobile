@@ -453,3 +453,32 @@ button,
     text-align: left;
   }
 }
+/* ---------- Android wrapper: hide upstream self-update UI ---------- */
+html.tnm-android #appUpdateBanner {
+  display: none !important;
+}
+
+html.tnm-android #appUpdateHint {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  /* Keep bottom action buttons of modal dialogs reachable (e.g. IID warning) */
+  .modalCard > .row:last-child {
+    position: sticky;
+    bottom: -18px;
+    z-index: 2;
+    margin: 14px -16px -18px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border-light);
+    flex-wrap: nowrap;
+  }
+
+  .modalCard > .row:last-child > button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+}
