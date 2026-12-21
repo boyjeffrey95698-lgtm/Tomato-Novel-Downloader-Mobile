@@ -1,8 +1,10 @@
 package com.tomato.downloader;
 
 import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -29,6 +31,7 @@ import java.net.URLDecoder;
  */
 final class DownloadHelper {
     private static final String TAG = "TomatoMobileDownload";
+    private static final String DOWNLOAD_SUBDIR = Environment.DIRECTORY_DOWNLOADS + "/TomatoNovel";
 
     private DownloadHelper() {
     }
@@ -98,10 +101,11 @@ final class DownloadHelper {
     private static String saveToPublicDownloads(Context ctx, InputStream in, String fileName, String mime)
             throws Exception {
         ContentResolver resolver = ctx.getContentResolver();
+        removeExistingDownload(resolver, fileName);
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
         values.put(MediaStore.Downloads.MIME_TYPE, mime);
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TomatoNovel");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, DOWNLOAD_SUBDIR);
         values.put(MediaStore.Downloads.IS_PENDING, 1);
 
         Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -110,7 +114,7 @@ final class DownloadHelper {
         }
         try (OutputStream out = resolver.openOutputStream(uri)) {
             if (out == null) {
-                return "下载失败：无法写入下载目录";
+                return "下载失败：无法写入系统下载目录";
             }
             copy(in, out);
         } catch (Exception e) {
@@ -120,7 +124,28 @@ final class DownloadHelper {
         values.clear();
         values.put(MediaStore.Downloads.IS_PENDING, 0);
         resolver.update(uri, values, null, null);
-        return "已保存到 下载/TomatoNovel/" + fileName;
+        return "已保存到 系统下载/TomatoNovel/" + fileName;
+    }
+
+    private static void removeExistingDownload(ContentResolver resolver, String fileName) {
+        try (Cursor cursor = resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + "=?",
+                new String[]{fileName, DOWNLOAD_SUBDIR + "/"},
+                null)) {
+            if (cursor == null) return;
+            while (cursor.moveToNext()) {
+                long id = cursor.getLong(0);
+                Uri existing = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id);
+                try {
+                    resolver.delete(existing, null, null);
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "cleanup existing download failed: " + fileName, e);
+        }
     }
 
     private static String saveToAppExternal(Context ctx, InputStream in, String fileName) throws Exception {
@@ -133,7 +158,11 @@ final class DownloadHelper {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
         }
-        File outFile = uniqueFile(dir, fileName);
+        File outFile = new File(dir, fileName);
+        if (outFile.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            outFile.delete();
+        }
         try (OutputStream out = new FileOutputStream(outFile)) {
             copy(in, out);
         }
