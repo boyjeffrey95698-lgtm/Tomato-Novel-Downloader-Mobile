@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 
+from mobile_ux_patch import apply_mobile_ux
 from search_ux_patch import apply_search_ux
 
 PREFIX = """/* Tomato Novel Downloader Mobile: Android compatibility build of upstream app.js.
@@ -92,6 +93,7 @@ def main():
     # Show the wrapper project's own version instead of the upstream kernel version.
     source = source.replace(old_version_line, f"document.getElementById('version').textContent = '{version}';", 1)
     source = apply_search_ux(source)
+    source = apply_mobile_ux(source)
     source += "\n\n" + MOBILE_UI_PATCH + "\n"
     with tempfile.TemporaryDirectory() as td:
         tmp_in = pathlib.Path(td) / "app.input.js"
