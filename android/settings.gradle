@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TomatoNovelDownloader"
+rootProject.name = "TomatoNovelDownloaderMobile"
 include ':app'
