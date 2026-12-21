@@ -84,9 +84,10 @@ public class MainActivity extends Activity {
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
-        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setUserAgentString(ws.getUserAgentString() + " TomatoNovelApp/" + BuildConfig.VERSION_NAME);
 
+        webView.clearCache(true);
         CookieManager.getInstance().setAcceptCookie(true);
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -318,6 +319,20 @@ public class MainActivity extends Activity {
                 .append("var h=document.getElementById('appUpdateHint');")
                 .append("if(h){h.textContent='当前为安卓封装版 v" + BuildConfig.VERSION_NAME + "（基于上游 Tomato Novel Downloader v2.5.2）。更新由 Tomato Novel Downloader Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}")
                 .append("});}");
+        // 上游 index.html 默认 active 在“状态”页；安卓端在页面加载完成后再次强制设为搜索首页，状态移到最后。
+        js.append("try{")
+                .append("var nav=document.querySelector('.nav');")
+                .append("var sl=nav&&nav.querySelector('a[href=\"#status\"]');")
+                .append("if(nav&&sl&&sl!==nav.lastElementChild){nav.appendChild(sl);}")
+                .append("var main=document.querySelector('main.main-content');")
+                .append("var ss=document.getElementById('status');")
+                .append("if(main&&ss&&ss!==main.lastElementChild){main.appendChild(ss);}")
+                .append("var ls=document.querySelectorAll('.nav a');")
+                .append("for(var i=0;i<ls.length;i++){ls[i].classList.toggle('active',ls[i].getAttribute('href')==='#search');}")
+                .append("var scs=document.querySelectorAll('.section');")
+                .append("for(var j=0;j<scs.length;j++){scs[j].classList.toggle('active',scs[j].id==='search');}")
+                .append("if(!window.location.hash||window.location.hash==='#status'){window.location.hash='#search';}")
+                .append("}catch(e){}");
         js.append("})();");
         view.evaluateJavascript(js.toString(), null);
     }
