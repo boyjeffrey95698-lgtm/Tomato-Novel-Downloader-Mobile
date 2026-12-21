@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
@@ -39,6 +40,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -89,6 +91,7 @@ public class MainActivity extends Activity {
 
         webView.clearCache(true);
         CookieManager.getInstance().setAcceptCookie(true);
+        webView.addJavascriptInterface(new NativeBridge(), "TnmNative");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -177,10 +180,10 @@ public class MainActivity extends Activity {
                     // 安卓封装版不再请求上游 GitHub API 检查更新，避免国内网络超时报错。
                     if (local && "/api/app_update".equals(path)) {
                         String version = BuildConfig.VERSION_NAME;
-                        String json = "{\"current\":\"" + version + "\",\"current_tag\":\"v" + version + "\","
-                                + "\"latest_tag\":\"v" + version + "\",\"latest_name\":\"番茄小说下载器\","
-                                + "\"latest_body\":\"安卓封装版由 Tomato Novel Downloader Mobile 项目发布，当前版本 v" + version + "，更新请查看项目 GitHub Releases。\","
-                                + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest\","
+                        String json = "{\"current\":\"" + version + "\",\"current_tag\":\"v" + version + "\",\""
+                                + "\"latest_tag\":\"v" + version + "\",\"latest_name\":\"番茄小说下载器\",\""
+                                + "\"latest_body\":\"安卓封装版由 Tomato Novel Downloader Mobile 项目发布，当前版本 v" + version + "，更新请查看项目 GitHub Releases。\",\""
+                                + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest\",\""
                                 + "\"published_at\":null,\"has_update\":false,\"has_hotfix\":false,\"docker_build\":false}";
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Cache-Control", "no-store");
@@ -265,6 +268,85 @@ public class MainActivity extends Activity {
 
         requestNotificationPermissionIfNeeded();
         startServerAndWait();
+    }
+
+    private class NativeBridge {
+        @JavascriptInterface
+        public String deleteLibraryItem(String rootPath, String relPath) {
+            try {
+                if (rootPath == null || rootPath.trim().isEmpty()) {
+                    return deleteErrorJson("根目录为空");
+                }
+                if (relPath == null || relPath.trim().isEmpty()) {
+                    return deleteErrorJson("路径为空");
+                }
+                File root = new File(rootPath).getCanonicalFile();
+                if (!isAllowedRoot(root)) {
+                    return deleteErrorJson("拒绝删除应用目录之外的文件");
+                }
+                File target = new File(root, relPath).getCanonicalFile();
+                String rootPrefix = root.getPath().endsWith(File.separator)
+                        ? root.getPath() : root.getPath() + File.separator;
+                if (target.getPath().equals(root.getPath()) || !target.getPath().startsWith(rootPrefix)) {
+                    return deleteErrorJson("路径无效");
+                }
+                if (!target.exists()) {
+                    return deleteErrorJson("文件不存在或已被删除");
+                }
+                deleteRecursively(target);
+                JSONObject out = new JSONObject();
+                out.put("ok", true);
+                return out.toString();
+            } catch (Exception e) {
+                return deleteErrorJson(e.getMessage() == null ? "删除失败" : e.getMessage());
+            }
+        }
+    }
+
+    private String deleteErrorJson(String message) {
+        try {
+            JSONObject out = new JSONObject();
+            out.put("ok", false);
+            out.put("error", message);
+            return out.toString();
+        } catch (Exception ignored) {
+            return "{\"ok\":false,\"error\":\"删除失败\"}";
+        }
+    }
+
+    private boolean isAllowedRoot(File root) {
+        try {
+            File[] allowed = new File[]{
+                    getFilesDir(),
+                    getCacheDir(),
+                    getExternalFilesDir(null),
+                    getExternalCacheDir()
+            };
+            String rootPath = root.getCanonicalPath();
+            for (File dir : allowed) {
+                if (dir == null) continue;
+                String dirPath = dir.getCanonicalPath();
+                if (rootPath.equals(dirPath)) return true;
+                String prefix = dirPath.endsWith(File.separator) ? dirPath : dirPath + File.separator;
+                if (rootPath.startsWith(prefix)) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private void deleteRecursively(File file) throws Exception {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        if (!file.delete() && file.exists()) {
+            throw new Exception("无法删除：" + file.getName());
+        }
     }
 
     private int dp(int value) {
