@@ -690,3 +690,217 @@ html.tnm-android #appUpdateHint {
     animation-duration: 1.8s;
   }
 }
+
+/* ---------- Mobile v1.0.7: library management & format choices ---------- */
+.tnm-lib-guide {
+  padding: 12px 14px;
+}
+
+.tnm-lib-guide-title {
+  margin-bottom: 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.tnm-lib-guide-text {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.tnm-lib-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tnm-lib-name {
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tnm-lib-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tnm-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.7;
+  white-space: normal;
+}
+
+.tnm-badge-primary {
+  border-color: rgba(39, 174, 96, 0.28);
+  background: rgba(39, 174, 96, 0.13);
+  color: var(--success);
+}
+
+.tnm-badge-warn {
+  border-color: rgba(231, 76, 60, 0.3);
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.tnm-badge-plain,
+.tnm-badge-muted {
+  border-color: var(--border);
+  background: var(--btn-default-bg);
+  color: var(--text-secondary);
+}
+
+.tnm-lib-tip {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tnm-lib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tnm-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--btn-default-bg);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tnm-action-btn.primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.tnm-danger-btn {
+  border: 1px solid rgba(231, 76, 60, 0.4) !important;
+  background: transparent !important;
+  color: var(--danger) !important;
+}
+
+.tnm-danger-btn:active {
+  background: var(--primary-light) !important;
+}
+
+.tnm-config-note {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.tnm-format-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px !important;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.tnm-format-option input[type="radio"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+
+.tnm-format-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tnm-format-pick b {
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  #library .table tr {
+    padding: 10px 12px;
+  }
+
+  #library .table td.tnm-lib-actions-cell {
+    margin-top: 4px;
+    padding: 10px 0 2px;
+    border-top: 1px solid var(--border-light);
+  }
+
+  #library .table td.tnm-lib-actions-cell::before {
+    display: none;
+  }
+
+  .tnm-lib-actions {
+    width: 100%;
+  }
+
+  .tnm-lib-actions > * {
+    flex: 1 1 auto;
+    min-height: 36px;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .tnm-lib-guide {
+    margin-bottom: 12px;
+  }
+
+  .tnm-lib-guide-actions button {
+    flex: 1 1 auto;
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Keep every navigation tab visible on screen instead of hiding them behind horizontal scroll. */
+  .nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    overflow-y: visible;
+    gap: 6px;
+    padding: 4px 12px 10px;
+  }
+
+  .nav a {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 8px;
+  }
+}
