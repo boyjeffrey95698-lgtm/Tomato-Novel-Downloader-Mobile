@@ -51,19 +51,8 @@ PREFIX = """/* Tomato Novel Downloader Mobile: Android compatibility build of up
 """
 
 
-MOBILE_UI_PATCH = """// Tomato Novel Downloader Mobile: update title/brand, make Search the default home section and move Status to the end.
+MOBILE_UI_PATCH = """// Tomato Novel Downloader Mobile: make Search the default home section and move Status to the end.
 (function () {
-  try {
-    document.title = 'Tomato Novel Downloader Mobile';
-    var brand = document.querySelector('.brand');
-    if (brand) {
-      var nodes = brand.childNodes;
-      for (var bi = nodes.length - 1; bi >= 0; bi--) {
-        if (nodes[bi].nodeType === 3) brand.removeChild(nodes[bi]);
-      }
-      brand.appendChild(document.createTextNode('Tomato Novel Downloader Mobile'));
-    }
-  } catch (e) {}
   try {
     var nav = document.querySelector('.nav');
     var statusLink = nav && nav.querySelector('a[href="#status"]');
@@ -94,8 +83,14 @@ def main():
     out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path(__file__).resolve().parent.parent / "mobile" / "app.android.js"
     out.parent.mkdir(parents=True, exist_ok=True)
     source = src.read_text(encoding="utf-8")
+    version = (pathlib.Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
     source = source.replace("if (!hash) hash = '#status';", "if (!hash) hash = '#search';", 1)
     source = source.replace("if (hint) hint.textContent = '已是最新版本';", "if (hint) hint.textContent = '已是最新封装版';", 1)
+    old_version_line = "document.getElementById('version').textContent = data.version || '';"
+    if old_version_line not in source:
+        raise SystemExit("status version line not found in upstream app.js")
+    # Show the wrapper project's own version instead of the upstream kernel version.
+    source = source.replace(old_version_line, f"document.getElementById('version').textContent = '{version}';", 1)
     source = apply_search_ux(source)
     source += "\n\n" + MOBILE_UI_PATCH + "\n"
     with tempfile.TemporaryDirectory() as td:
