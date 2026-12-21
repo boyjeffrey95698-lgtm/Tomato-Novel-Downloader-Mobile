@@ -17,7 +17,7 @@ import android.util.Log;
  * 前台服务：保证 App 退到后台 / 息屏时，本地下载服务进程和下载任务继续运行。
  */
 public class ServerService extends Service {
-    private static final String TAG = "TomatoService";
+    private static final String TAG = "TomatoMobileService";
     static final String ACTION_STOP = "com.tomato.downloader.action.STOP";
     private static final String CHANNEL_ID = "tomato_server";
     private static final int NOTIFICATION_ID = 1001;
@@ -60,7 +60,7 @@ public class ServerService extends Service {
         if (wakeLock == null) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null) {
-                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TomatoDownloader:server");
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TomatoNovelDownloaderMobile:server");
                 wakeLock.setReferenceCounted(false);
             }
         }
@@ -83,7 +83,7 @@ public class ServerService extends Service {
         }
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID, "下载服务", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("保持番茄小说下载器本地服务运行");
+        channel.setDescription("保持 Tomato Novel Downloader Mobile 本地服务运行");
         channel.setShowBadge(false);
         nm.createNotificationChannel(channel);
     }
@@ -107,7 +107,7 @@ public class ServerService extends Service {
 
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_tomato)
-                .setContentTitle("番茄小说下载器")
+                .setContentTitle("Tomato Novel Downloader Mobile")
                 .setContentText("本地服务运行中，点按返回应用")
                 .setContentIntent(contentIntent)
                 .setOngoing(true)

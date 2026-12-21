@@ -45,7 +45,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class MainActivity extends Activity {
-    private static final String TAG = "TomatoMain";
+    private static final String TAG = "TomatoMobileMain";
     private static final int REQ_NOTIFICATION = 100;
 
     private WebView webView;
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        ws.setUserAgentString(ws.getUserAgentString() + " TomatoNovelApp/2.5.2");
+        ws.setUserAgentString(ws.getUserAgentString() + " TomatoNovelDownloaderMobile/2.5.2");
 
         CookieManager.getInstance().setAcceptCookie(true);
 
@@ -176,9 +176,9 @@ public class MainActivity extends Activity {
                     // 安卓封装版不再请求上游 GitHub API 检查更新，避免国内网络超时报错。
                     if (local && "/api/app_update".equals(path)) {
                         String json = "{\"current\":\"2.5.2\",\"current_tag\":\"v2.5.2\","
-                                + "\"latest_tag\":\"v2.5.2\",\"latest_name\":\"Tomato-Novel-Mobile\","
-                                + "\"latest_body\":\"安卓封装版由 Tomato-Novel-Mobile 项目发布，更新请查看项目 GitHub Releases。\","
-                                + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Mobile/releases/latest\","
+                                + "\"latest_tag\":\"v2.5.2\",\"latest_name\":\"Tomato Novel Downloader Mobile\","
+                                + "\"latest_body\":\"安卓封装版由 Tomato Novel Downloader Mobile 项目发布，更新请查看项目 GitHub Releases。\","
+                                + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest\","
                                 + "\"published_at\":null,\"has_update\":false,\"has_hotfix\":false,\"docker_build\":false}";
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Cache-Control", "no-store");
@@ -291,13 +291,32 @@ public class MainActivity extends Activity {
         StringBuilder js = new StringBuilder();
         js.append("(function(){");
         if (mobileCss != null && !mobileCss.isEmpty()) {
-            js.append("var id='tnm-mobile-css';").append("var s=document.getElementById(id);").append("if(!s){s=document.createElement('style');s.id=id;").append("(document.head||document.documentElement).appendChild(s);}").append("s.textContent=").append(JSONObject.quote(mobileCss)).append(";");
+            js.append("var id='tnm-mobile-css';")
+                    .append("var s=document.getElementById(id);")
+                    .append("if(!s){s=document.createElement('style');s.id=id;")
+                    .append("(document.head||document.documentElement).appendChild(s);}")
+                    .append("s.textContent=").append(JSONObject.quote(mobileCss)).append(";");
         }
         js.append("document.documentElement.classList.add('tnm-android');");
         // 上游 IID 注册失败时会弹全屏模态框挡住整个页面；安卓端改为只保留页面内的提示卡片。
-        js.append("try{window.showIidWarningModal=function(){};}catch(e){}").append("var im=document.getElementById('iidWarningModal');").append("if(im){im.classList.add('hidden');}").append("if(document.body){document.body.style.overflow='';}");
+        js.append("try{window.showIidWarningModal=function(){};}catch(e){}")
+                .append("var im=document.getElementById('iidWarningModal');")
+                .append("if(im){im.classList.add('hidden');}")
+                .append("if(document.body){document.body.style.overflow='';}");
         // 上游的“检查程序更新/执行自更新”检查的是上游仓库，且无法替换 APK 内的二进制；改为封装版说明。
-        js.append("var ub=document.getElementById('appUpdateBanner');").append("if(ub){ub.classList.add('hidden');}").append("var ob=document.getElementById('appUpdateCheck');").append("if(ob&&ob.parentNode){").append("var nb=ob.cloneNode(true);").append("nb.textContent='检查封装版更新';").append("nb.disabled=false;").append("ob.parentNode.replaceChild(nb,ob);").append("nb.addEventListener('click',function(e){").append("if(e){e.preventDefault();}").append("var h=document.getElementById('appUpdateHint');").append("if(h){h.textContent='当前为安卓封装版 v2.5.2（基于上游 Tomato-Novel-Downloader v2.5.2）。更新由 Tomato-Novel-Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}").append("});}");
+        js.append("var ub=document.getElementById('appUpdateBanner');")
+                .append("if(ub){ub.classList.add('hidden');}")
+                .append("var ob=document.getElementById('appUpdateCheck');")
+                .append("if(ob&&ob.parentNode){")
+                .append("var nb=ob.cloneNode(true);")
+                .append("nb.textContent='检查封装版更新';")
+                .append("nb.disabled=false;")
+                .append("ob.parentNode.replaceChild(nb,ob);")
+                .append("nb.addEventListener('click',function(e){")
+                .append("if(e){e.preventDefault();}")
+                .append("var h=document.getElementById('appUpdateHint');")
+                .append("if(h){h.textContent='当前为安卓封装版 v2.5.2（基于上游 Tomato Novel Downloader v2.5.2）。更新由 Tomato Novel Downloader Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}")
+                .append("});}");
         js.append("})();");
         view.evaluateJavascript(js.toString(), null);
     }
@@ -351,7 +370,7 @@ public class MainActivity extends Activity {
                     showError("等待本地服务启动超时，请重试。");
                 }
             });
-        }, "tomato-server-wait").start();
+        }, "tomato-mobile-server-wait").start();
     }
 
     private void retryStart() {
