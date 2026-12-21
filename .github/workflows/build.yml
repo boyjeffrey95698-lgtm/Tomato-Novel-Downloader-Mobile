@@ -25,6 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read wrapper version
+        id: version
+        run: echo "version=$(tr -d '\r\n' < VERSION)" >> "$GITHUB_OUTPUT"
+
       - name: Download upstream web UI script & build Android-compatible version
         run: |
           set -euo pipefail
@@ -69,7 +73,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/android
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/android/TomatoNovelDownloaderMobile-Android-${TND_VERSION}.apk"
+            "dist/android/TomatoNovelDownloaderMobile-Android-v${{ steps.version.outputs.version }}.apk"
           ls -la dist/android
 
       - uses: actions/upload-artifact@v4
@@ -99,6 +103,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read wrapper version
+        id: version
+        run: echo "version=$(tr -d '\r\n' < VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Install Pillow & generate app icons
         run: |
@@ -132,6 +140,7 @@ jobs:
         working-directory: rust/tnd
         env:
           TND_WRAPPER_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}
+          TND_WRAPPER_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -o pipefail
           cargo build --release --lib --target aarch64-apple-ios \
@@ -146,6 +155,7 @@ jobs:
           set -euo pipefail
           mkdir -p lib
           cp ../rust/tnd/target/aarch64-apple-ios/release/libtomato_core.a lib/libtomato_core.a
+          python3 ../scripts/apply_version.py
           xcodegen generate
           set -o pipefail
           xcodebuild \
@@ -166,7 +176,7 @@ jobs:
           rm -rf dist/ios && mkdir -p dist/ios/Payload
           cp -R "$APP" dist/ios/Payload/
           cd dist/ios
-          zip -qry "../TomatoNovelDownloaderMobile-iOS-${TND_VERSION}-unsigned.ipa" Payload
+          zip -qry "../TomatoNovelDownloaderMobile-iOS-v${{ steps.version.outputs.version }}-unsigned.ipa" Payload
           cd ../..
           ls -la dist/*.ipa
 
@@ -208,6 +218,10 @@ jobs:
         with:
           ref: main
 
+      - name: Read wrapper version
+        id: version
+        run: echo "version=$(tr -d '\r\n' < VERSION)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -236,7 +250,7 @@ jobs:
             exit 0
           fi
           mkdir -p releases
-          rm -f releases/TomatoNovelDownloader-Android-*.apk releases/TomatoNovelDownloader-iOS-*.ipa
+          rm -f releases/*.apk releases/*.ipa
           cp -f "${files[@]}" releases/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -244,33 +258,44 @@ jobs:
           if git diff --cached --quiet; then
             echo "No artifact changes to commit"
           else
-            git commit -m "chore: update built artifacts & icons (${TND_VERSION}) [skip ci]"
+            git commit -m "chore: update built artifacts & icons (v${{ steps.version.outputs.version }}) [skip ci]"
             for i in 1 2 3; do
               git pull --rebase origin main && git push origin HEAD:main && break
               sleep 5
             done
           fi
 
-      - name: Remove old-named release assets
+      - name: Remove outdated release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WRAPPER_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release delete-asset build-latest "TomatoNovelDownloader-Android-${TND_VERSION}.apk" -y || true
-          gh release delete-asset build-latest "TomatoNovelDownloader-iOS-${TND_VERSION}-unsigned.ipa" -y || true
+          set -euo pipefail
+          keep_apk="TomatoNovelDownloaderMobile-Android-v${WRAPPER_VERSION}.apk"
+          keep_ipa="TomatoNovelDownloaderMobile-iOS-v${WRAPPER_VERSION}-unsigned.ipa"
+          gh release view build-latest --json assets --jq '.assets[].name' 2>/dev/null | while IFS= read -r name; do
+            [ -z "$name" ] && continue
+            if [ "$name" = "$keep_apk" ] || [ "$name" = "$keep_ipa" ] || [ "$name" = "build-info.txt" ]; then
+              continue
+            fi
+            echo "Removing outdated release asset: $name"
+            gh release delete-asset build-latest "$name" -y || true
+          done
 
       - name: Publish latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-latest
-          name: "Tomato Novel Downloader Mobile v2.5.2"
+          name: "Tomato Novel Downloader Mobile v${{ steps.version.outputs.version }}"
           body: |
             Android APK + iOS 未签名 IPA，由 GitHub Actions 自动构建。
 
-            - **Android**：`TomatoNovelDownloaderMobile-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
-            - **iOS**：`TomatoNovelDownloaderMobile-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
+            - **项目版本**：`v${{ steps.version.outputs.version }}`（独立版本号，不再沿用上游版本号）
+            - **Android**：`TomatoNovelDownloaderMobile-Android-v${{ steps.version.outputs.version }}.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
+            - **iOS**：`TomatoNovelDownloaderMobile-iOS-v${{ steps.version.outputs.version }}-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
 
-            基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 构建。
+            应用显示名保持为「番茄小说下载器」；基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 内核构建。
           files: dist/*
           prerelease: false
           make_latest: true
