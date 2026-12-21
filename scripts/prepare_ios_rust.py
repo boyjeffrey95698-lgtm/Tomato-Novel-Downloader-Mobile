@@ -135,7 +135,7 @@ fn current_wrapper_build_id() -> String {
 }
 
 pub(crate) async fn api_app_update() -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let current_version = env!("CARGO_PKG_VERSION");
+    let current_version = option_env!("TND_WRAPPER_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
     let current_tag = format!("v{current_version}");
     let current_build = current_wrapper_build_id();
 
@@ -293,15 +293,6 @@ def patch_ios_web_ui(src: pathlib.Path) -> None:
     app_js_path = src / "ui" / "web" / "templates" / "app.js"
 
     html = index_path.read_text(encoding="utf-8")
-    old_title = "<title>Tomato Novel Downloader</title>"
-    if old_title not in html:
-        raise RuntimeError("upstream page title not found in index.html")
-    html = html.replace(
-        old_title, "<title>Tomato Novel Downloader Mobile</title>", 1
-    )
-    if "Tomato DL" not in html:
-        raise RuntimeError("upstream brand text not found in index.html")
-    html = html.replace("Tomato DL", "Tomato Novel Downloader Mobile", 1)
     nav_open = '<nav class="nav">'
     nav_close = "</nav>"
     nav_start = html.index(nav_open) + len(nav_open)
@@ -383,8 +374,14 @@ def patch_ios_rust_routes(src: pathlib.Path) -> None:
     if old_status not in status_text:
         raise RuntimeError("docker_build flag not found in status.rs")
     status_text = status_text.replace(old_status, '"docker_build": false,', 1)
+    version = (pathlib.Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
+    old_version = 'const VERSION: &str = env!("CARGO_PKG_VERSION");'
+    if old_version not in status_text:
+        raise RuntimeError("VERSION constant not found in status.rs")
+    # Status page shows the wrapper project's own version, not the upstream kernel version.
+    status_text = status_text.replace(old_version, f'const VERSION: &str = "{version}";', 1)
     status_path.write_text(status_text, encoding="utf-8")
-    print("patched iOS status route docker_build=false")
+    print(f"patched iOS status route docker_build=false, version={version}")
 
     update_path = src / "ui" / "web" / "routes" / "app_update.rs"
     update_text = update_path.read_text(encoding="utf-8")
