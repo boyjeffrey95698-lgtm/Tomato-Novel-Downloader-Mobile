@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch upstream app.js with mobile-friendly library management and clearer file choices.
+"""Patch upstream app.js with mobile-friendly library management.
 
 Shared by the iOS Rust patch (`prepare_ios_rust.py`) and the Android app.js
 transpiler (`build_android_appjs.py`). The added UI uses the native delete
@@ -57,39 +57,17 @@ window.__tnmNativeDeleteResult = function (id, ok, message) {
   fn({ ok: !!ok, error: message || '' });
 };
 
-function tnmBaseStem(name) {
-  let base = (name || '').replace(/\.[^.]+$/, '');
-  base = base.replace(/\s+\(\d+\)$/, '');
-  return base.trim();
-}
-
 function tnmLibraryMeta(it) {
   const kind = (it && it.kind) || 'file';
   const name = (it && it.name) || '';
-  const ext = ((it && it.ext) || '').toLowerCase();
   if (kind === 'dir') {
-    if (name === 'olds') {
-      return { label: '旧版本归档', tip: '自动归档的旧文件，确认不需要后可直接删除', tone: 'muted', duplicate: false, dir: true };
-    }
-    return { label: '文件夹', tip: '', tone: 'muted', duplicate: false, dir: true };
+    return { label: '', tip: '', tone: '', duplicate: false, dir: true };
   }
   const dupMatch = name.match(/^(.*?)\s+\((\d+)\)(\.[^.\/]+)$/);
   if (dupMatch) {
-    return { label: '重复副本', tip: '重复下载产生的副本，保留无编号的原文件即可', tone: 'warn', duplicate: true };
+    return { label: '重复副本', tip: '', tone: 'warn', duplicate: true };
   }
-  if (ext === 'epub') {
-    return { label: 'EPUB · 推荐阅读', tip: '图文排版，优先保留这个文件', tone: 'primary', recommended: true };
-  }
-  if (ext === 'txt') {
-    return { label: 'TXT · 纯文本', tip: '通用纯文本，可导入其他阅读器', tone: 'plain' };
-  }
-  if (ext === 'pdf') {
-    return { label: 'PDF · 打印分享', tip: '版式固定，适合打印或分享', tone: 'plain' };
-  }
-  if (ext === 'mp3' || ext === 'wav') {
-    return { label: ext.toUpperCase() + ' · 有声书', tip: '有声书音频', tone: 'plain' };
-  }
-  return { label: ext ? ext.toUpperCase() : '文件', tip: '', tone: 'plain' };
+  return { label: '', tip: '', tone: '', duplicate: false };
 }
 
 function ensureTnmLibraryGuide() {
@@ -114,11 +92,11 @@ function enhanceTnmConfigUi() {
   const select = document.getElementById('cfgNovelFormat');
   if (!select) return;
   const labels = {
-    epub: 'EPUB（推荐阅读）',
-    txt: 'TXT（纯文本）',
-    pdf: 'PDF（打印分享）',
-    bulk_txt: '散装 TXT（不推荐，会生成大量文件）',
-    ask_after_download: '下载后选择（每次弹窗）'
+    epub: 'EPUB',
+    txt: 'TXT',
+    pdf: 'PDF',
+    bulk_txt: '散装 TXT',
+    ask_after_download: '下载后选择'
   };
   const order = ['epub', 'txt', 'pdf', 'ask_after_download', 'bulk_txt'];
   const options = Array.prototype.slice.call(select.options);
@@ -133,7 +111,7 @@ function enhanceTnmConfigUi() {
   if (field && !field.querySelector('.tnm-config-note')) {
     const note = document.createElement('div');
     note.className = 'tnm-config-note';
-    note.textContent = '推荐 EPUB：每本书只生成一个文件；切换格式重新下载后，旧文件会归档到 olds。';
+    note.textContent = '切换格式重新下载后，旧文件会归档到 olds。';
     field.appendChild(note);
   }
 }
@@ -175,8 +153,8 @@ NEW_REFRESH_LIBRARY = r"""async function refreshLibrary(start = true) {
   const guide = ensureTnmLibraryGuide();
   if (guide) {
     guide.innerHTML = `
-      <div class="tnm-lib-guide-title">文件怎么选、怎么删？</div>
-      <div class="tnm-lib-guide-text">同一本书保留一个文件即可：<b>EPUB</b> 推荐阅读，<b>TXT</b> 纯文本，<b>PDF</b> 打印分享；带“(1)”等编号的是重复下载副本。每个文件右侧都有<b>删除</b>按钮。</div>
+      <div class="tnm-lib-guide-title">下载库管理</div>
+      <div class="tnm-lib-guide-text">每个文件右侧都有<b>删除</b>按钮；带“(1)”等编号的是重复下载副本，可一键清理。</div>
       <div class="tnm-lib-guide-actions">
         <button type="button" class="sm" id="tnmLibRefresh">刷新列表</button>
         ${duplicateCount > 0 ? `<button type="button" class="sm tnm-danger-btn" id="tnmLibCleanDup">清理重复副本（${duplicateCount}）</button>` : ''}
@@ -246,12 +224,6 @@ NEW_REFRESH_LIBRARY = r"""async function refreshLibrary(start = true) {
     });
   }
 
-  const sameStemCounts = {};
-  for (const it of items) {
-    if (((it && it.kind) || 'file') !== 'file') continue;
-    const stem = tnmBaseStem(it.name || '');
-    sameStemCounts[stem] = (sameStemCounts[stem] || 0) + 1;
-  }
   const sortedItems = items.slice().sort((a, b) => {
     const ma = tnmLibraryMeta(a);
     const mb = tnmLibraryMeta(b);
@@ -277,19 +249,15 @@ NEW_REFRESH_LIBRARY = r"""async function refreshLibrary(start = true) {
       ? (it.file_count == null ? '文件夹' : `${fmtBytes(it.size)} (${Number(it.file_count || 0)} 文件)`)
       : fmtBytes(it.size);
     const timeText = fmtTime(it.modified_ms);
-    let tip = meta.tip || '';
-    if (kind === 'file' && !meta.duplicate && sameStemCounts[tnmBaseStem(name)] > 1) {
-      tip = meta.recommended
-        ? '推荐保留这个文件；同一本书的其他格式可删除'
-        : '同一本书有多个格式，保留一个即可（EPUB 推荐）';
-    }
-    const badge = `<span class="tnm-badge tnm-badge-${meta.tone}">${esc(meta.label)}</span>`;
-    const tipHtml = tip ? `<div class="tnm-lib-tip">${esc(tip)}</div>` : '';
+    const badge = meta.label
+      ? `<div class="tnm-lib-badges"><span class="tnm-badge tnm-badge-${meta.tone}">${esc(meta.label)}</span></div>`
+      : '';
+    const tipHtml = meta.tip ? `<div class="tnm-lib-tip">${esc(meta.tip)}</div>` : '';
     const deleteBtn = `<button type="button" class="sm tnm-danger-btn deleteLibItem" data-path="${esc(rel)}" data-name="${esc(displayName)}" data-kind="${esc(kind)}">删除</button>`;
 
     if (kind === 'dir') {
       tr.innerHTML = `
-        <td><div class="tnm-lib-name">${esc(displayName)}</div><div class="tnm-lib-badges">${badge}</div>${tipHtml}</td>
+        <td><div class="tnm-lib-name">${esc(displayName)}</div>${badge}${tipHtml}</td>
         <td>${esc(sizeText)}</td>
         <td>${esc(timeText)}</td>
         <td class="tnm-lib-actions-cell"><div class="tnm-lib-actions">
@@ -300,7 +268,7 @@ NEW_REFRESH_LIBRARY = r"""async function refreshLibrary(start = true) {
       `;
     } else {
       tr.innerHTML = `
-        <td><div class="tnm-lib-name">${esc(name)}</div><div class="tnm-lib-badges">${badge}</div>${tipHtml}</td>
+        <td><div class="tnm-lib-name">${esc(name)}</div>${badge}${tipHtml}</td>
         <td>${esc(sizeText)}</td>
         <td>${esc(timeText)}</td>
         <td class="tnm-lib-actions-cell"><div class="tnm-lib-actions">
@@ -341,15 +309,15 @@ NEW_FORMAT_MODAL = r"""function showFormatModal(job) {
   if (hint) {
     const title = job.title || job.book_id || '';
     hint.textContent = title
-      ? `《${title}》 · 推荐 EPUB，一本书只生成一个文件`
-      : '推荐 EPUB，一本书只生成一个文件';
+      ? `《${title}》 · 请选择下载格式`
+      : '请选择下载格式';
   }
 
   const infoMap = {
-    epub: { title: 'EPUB（推荐阅读）', desc: '只生成一个文件，图文排版，适合手机阅读' },
-    txt: { title: 'TXT（纯文本）', desc: '只生成一个文件，兼容各种阅读器' },
-    pdf: { title: 'PDF（打印分享）', desc: '只生成一个文件，版式固定，适合打印' },
-    bulk_txt: { title: '散装 TXT（不推荐）', desc: '会生成大量章节文件，容易混乱' }
+    epub: { title: 'EPUB', desc: '' },
+    txt: { title: 'TXT', desc: '' },
+    pdf: { title: 'PDF', desc: '' },
+    bulk_txt: { title: '散装 TXT', desc: '' }
   };
   const defaultIdx = Math.max(0, pendingFormatOptions.findIndex((opt) => opt.value === 'epub'));
   options.innerHTML = '';
@@ -360,7 +328,7 @@ NEW_FORMAT_MODAL = r"""function showFormatModal(job) {
     row.className = 'row tnm-format-option';
     row.innerHTML = `
       <input type="radio" name="formatOpt" id="${id}" value="${esc(opt.value)}" ${idx === defaultIdx ? 'checked' : ''} />
-      <span class="tnm-format-pick"><b>${esc(info.title)}</b><span class="small k">${esc(info.desc)}</span></span>
+      <span class="tnm-format-pick"><b>${esc(info.title)}</b>${info.desc ? `<span class="small k">${esc(info.desc)}</span>` : ''}</span>
     `;
     options.appendChild(row);
   });
@@ -394,14 +362,8 @@ def apply_mobile_ux(js: str) -> str:
         raise RuntimeError("refreshConfig not found in app.js")
     js = js.replace(old_refresh_config, old_refresh_config + "  enhanceTnmConfigUi();\n", 1)
 
-    # Friendlier full-config labels
-    js = js.replace("{ value: 'txt', label: 'txt' },", "{ value: 'txt', label: 'TXT（纯文本）' },", 1)
-    js = js.replace("{ value: 'epub', label: 'epub' },", "{ value: 'epub', label: 'EPUB（推荐阅读）' },", 1)
-    js = js.replace("{ value: 'pdf', label: 'pdf' },", "{ value: 'pdf', label: 'PDF（打印分享）' },", 1)
-    js = js.replace("{ value: 'bulk_txt', label: '散装文件' },", "{ value: 'bulk_txt', label: '散装 TXT（不推荐）' },", 1)
-    js = js.replace(
-        "{ value: 'ask_after_download', label: '下载后选择' }",
-        "{ value: 'ask_after_download', label: '下载后选择（每次弹窗）' }",
-        1,
-    )
+    # Keep full-config format labels plain and short
+    js = js.replace("{ value: 'txt', label: 'txt' },", "{ value: 'txt', label: 'TXT' },", 1)
+    js = js.replace("{ value: 'epub', label: 'epub' },", "{ value: 'epub', label: 'EPUB' },", 1)
+    js = js.replace("{ value: 'pdf', label: 'pdf' },", "{ value: 'pdf', label: 'PDF' },", 1)
     return js

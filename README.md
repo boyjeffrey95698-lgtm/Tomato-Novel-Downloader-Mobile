@@ -8,8 +8,8 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`releases/TomatoNovelDownloaderMobile-Android-v1.0.7.apk`](releases/TomatoNovelDownloaderMobile-Android-v1.0.7.apk) | 约 8.5 MB，内置 arm64-v8a + armeabi-v7a 官方核心，可直接安装（Android 8.0+） |
-| iOS | [`releases/TomatoNovelDownloaderMobile-iOS-v1.0.7-unsigned.ipa`](releases/TomatoNovelDownloaderMobile-iOS-v1.0.7-unsigned.ipa) | 约 6.1 MB，arm64，**未签名**，需要自行签名安装 |
+| Android | [`releases/TomatoNovelDownloaderMobile-Android-v1.0.8.apk`](releases/TomatoNovelDownloaderMobile-Android-v1.0.8.apk) | 约 8.5 MB，内置 arm64-v8a + armeabi-v7a 官方核心，可直接安装（Android 8.0+） |
+| iOS | [`releases/TomatoNovelDownloaderMobile-iOS-v1.0.8-unsigned.ipa`](releases/TomatoNovelDownloaderMobile-iOS-v1.0.8-unsigned.ipa) | 约 6.1 MB，arm64，**未签名**，需要自行签名安装 |
 
 当前版本和所有历史版本都保存在 [Releases](https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases) 页面，每个版本对应独立 tag 和 APK / IPA 附件。
 
@@ -29,13 +29,13 @@
 │   ├── App/                      # Swift 源码、Info.plist、桥接头文件
 │   └── rust/ios_ffi.rs           # Rust 侧 FFI 入口（注入上游源码）
 ├── releases/                     # 历代版本的 APK / IPA（由 Actions 自动提交，永久保留）
-├── VERSION                       # 项目自身版本号（当前 1.0.7，独立于上游内核版本）
+├── VERSION                       # 项目自身版本号（当前 1.0.8，独立于上游内核版本）
 ├── mobile/mobile.css             # 移动端界面适配样式（iOS 追加进 app.css，Android 注入 WebView）
 ├── scripts/make_icons.py         # 生成 iOS AppIcon 与 Android 各密度启动图标
 ├── scripts/apply_version.py      # 同步 / 递增项目版本号（--bump 自动递增 patch）
 ├── scripts/build_android_appjs.py# 生成安卓兼容的 app.js 并写入项目版本号
 ├── scripts/search_ux_patch.py    # 双端搜索加载状态与结果反馈补丁
-├── scripts/mobile_ux_patch.py    # 双端下载库文件说明、删除、重复副本清理与格式选择补丁
+├── scripts/mobile_ux_patch.py    # 双端下载库删除、重复副本清理与格式选择补丁
 ├── scripts/patch_ios_mobile_ux.py # 在 iOS 构建前应用移动端下载库界面补丁
 ├── scripts/prepare_ios_rust.py   # 把上游 main.rs 改造成 lib + FFI 的补丁脚本
 └── README.md
@@ -47,16 +47,16 @@
 
 | Job | Runner | 产物 |
 | --- | --- | --- |
-| `android` | `ubuntu-latest` | `TomatoNovelDownloaderMobile-Android-v1.0.7.apk`（arm64-v8a + armeabi-v7a，固定发布密钥签名，可直接安装并覆盖升级） |
-| `ios` | `macos-15` | `TomatoNovelDownloaderMobile-iOS-v1.0.7-unsigned.ipa`（arm64，未签名） |
+| `android` | `ubuntu-latest` | `TomatoNovelDownloaderMobile-Android-v1.0.8.apk`（arm64-v8a + armeabi-v7a，固定发布密钥签名，可直接安装并覆盖升级） |
+| `ios` | `macos-15` | `TomatoNovelDownloaderMobile-iOS-v1.0.8-unsigned.ipa`（arm64，未签名） |
 
 成功产物会更新到仓库 `releases/` 目录，并为当前版本创建独立 Release（tag 为 `v版本号`，最新版自动标为 Latest）；App 图标由 `scripts/make_icons.py` 在构建时生成并自动提交；失败时 Job 会自动创建 Issue 附带日志尾部。
 
 ### 版本号规则
 
 - 上游内核版本由 Workflow 的 `TND_VERSION` 固定（当前 `v2.5.2`），只用于下载上游源码与官方二进制。
-- 项目自身版本由仓库根目录 `VERSION` 管理，当前 `1.0.7`；Android `versionName/versionCode`、iOS `MARKETING_VERSION/CURRENT_PROJECT_VERSION`、App 状态页版本号、APK/IPA 文件名和 Release 标题全部跟随它。
-- **之后每次修改项目，都先执行 `python3 scripts/apply_version.py --bump` 递增版本号**（`1.0.5 → 1.0.6 → 1.0.7 …`），再推送构建；每次构建发布新版本 Release，旧版本 Release 与 `releases/` 目录中的历史产物全部保留，不再删除。
+- 项目自身版本由仓库根目录 `VERSION` 管理，当前 `1.0.8`；Android `versionName/versionCode`、iOS `MARKETING_VERSION/CURRENT_PROJECT_VERSION`、App 状态页版本号、APK/IPA 文件名和 Release 标题全部跟随它。
+- **之后每次修改项目，都先执行 `python3 scripts/apply_version.py --bump` 递增版本号**（`1.0.5 → 1.0.6 → 1.0.7 → 1.0.8 …`），再推送构建；每次构建发布新版本 Release，旧版本 Release 与 `releases/` 目录中的历史产物全部保留，不再删除。
 
 ### Android 实现要点
 
