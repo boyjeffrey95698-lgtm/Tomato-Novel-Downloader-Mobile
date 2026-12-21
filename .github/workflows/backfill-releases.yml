@@ -1,0 +1,100 @@
+name: Backfill versioned releases
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - .github/workflows/backfill-releases.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore all historical artifacts into releases/
+        run: |
+          set -euo pipefail
+          mkdir -p releases
+          while read -r ver sha; do
+            [ -z "$ver" ] && continue
+            for f in "TomatoNovelDownloaderMobile-Android-v${ver}.apk" "TomatoNovelDownloaderMobile-iOS-v${ver}-unsigned.ipa"; do
+              git show "${sha}:releases/${f}" > "releases/${f}"
+              ls -lh "releases/${f}"
+            done
+          done <<'MAP'
+          2.5.2 dcb3cf8fb3b355ec70f14077dcc2850da385275d
+          1.0.0 5eec0e8ada784503a72661fb6de8d52a2a2af379
+          1.0.1 ba09e205538aba58ff10ec9f2604a99a2903c0bc
+          1.0.2 70d7173673f216d80f71aa32b6332abcc8dbe40a
+          1.0.3 ab198f4169ab192aa94ff68733c614ecdeb1971f
+          1.0.4 27b34ce63aeeff65262336d4575e401511c64fe7
+          1.0.5 33d68a7c5af8cbe6e249beade4223f1f60c5fe9a
+          MAP
+
+      - name: Commit historical artifacts into repository
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add releases
+          if git diff --cached --quiet; then
+            echo "No artifact changes to commit"
+          else
+            git commit -m "chore: backfill all historical release artifacts [skip ci]"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin HEAD:main && break
+              sleep 5
+            done
+          fi
+
+      - name: Publish historical versioned releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          while read -r ver sha; do
+            [ -z "$ver" ] && continue
+            apk="releases/TomatoNovelDownloaderMobile-Android-v${ver}.apk"
+            ipa="releases/TomatoNovelDownloaderMobile-iOS-v${ver}-unsigned.ipa"
+            if [ "$ver" = "2.5.2" ]; then
+              title="Tomato Novel Downloader Mobile v2.5.2（初始封装版）"
+              notes="初始封装版本（沿用上游版本号 v2.5.2）。历史版本均保留在 Releases 中。"
+            else
+              title="Tomato Novel Downloader Mobile v${ver}"
+              notes="v${ver} 历史版本，Android APK + iOS 未签名 IPA。所有历史版本均保留在 Releases 中。"
+            fi
+            if gh release view "v${ver}" >/dev/null 2>&1; then
+              gh release upload "v${ver}" "$apk" "$ipa" --clobber
+            else
+              gh release create "v${ver}" "$apk" "$ipa" \
+                --title "$title" \
+                --notes "$notes" \
+                --latest=false
+            fi
+          done <<'MAP'
+          2.5.2 dcb3cf8fb3b355ec70f14077dcc2850da385275d
+          1.0.0 5eec0e8ada784503a72661fb6de8d52a2a2af379
+          1.0.1 ba09e205538aba58ff10ec9f2604a99a2903c0bc
+          1.0.2 70d7173673f216d80f71aa32b6332abcc8dbe40a
+          1.0.3 ab198f4169ab192aa94ff68733c614ecdeb1971f
+          1.0.4 27b34ce63aeeff65262336d4575e401511c64fe7
+          1.0.5 33d68a7c5af8cbe6e249beade4223f1f60c5fe9a
+          MAP
+
+      - name: Remove old rolling build-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view build-latest >/dev/null 2>&1; then
+            gh release delete build-latest --yes --cleanup-tag
+          fi
