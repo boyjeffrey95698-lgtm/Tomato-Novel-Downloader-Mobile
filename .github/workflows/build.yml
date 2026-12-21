@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/android
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/android/TomatoNovelDownloader-Android-${TND_VERSION}.apk"
+            "dist/android/TomatoNovelDownloaderMobile-Android-${TND_VERSION}.apk"
           ls -la dist/android
 
       - uses: actions/upload-artifact@v4
@@ -149,8 +149,8 @@ jobs:
           xcodegen generate
           set -o pipefail
           xcodebuild \
-            -project TomatoNovelDownloader.xcodeproj \
-            -scheme TomatoNovelDownloader \
+            -project TomatoNovelDownloaderMobile.xcodeproj \
+            -scheme TomatoNovelDownloaderMobile \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -161,12 +161,12 @@ jobs:
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP="ios/build/Build/Products/Release-iphoneos/TomatoNovelDownloader.app"
+          APP="ios/build/Build/Products/Release-iphoneos/TomatoNovelDownloaderMobile.app"
           test -d "$APP"
           rm -rf dist/ios && mkdir -p dist/ios/Payload
           cp -R "$APP" dist/ios/Payload/
           cd dist/ios
-          zip -qry "../TomatoNovelDownloader-iOS-${TND_VERSION}-unsigned.ipa" Payload
+          zip -qry "../TomatoNovelDownloaderMobile-iOS-${TND_VERSION}-unsigned.ipa" Payload
           cd ../..
           ls -la dist/*.ipa
 
@@ -236,6 +236,7 @@ jobs:
             exit 0
           fi
           mkdir -p releases
+          rm -f releases/TomatoNovelDownloader-Android-*.apk releases/TomatoNovelDownloader-iOS-*.ipa
           cp -f "${files[@]}" releases/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -250,16 +251,24 @@ jobs:
             done
           fi
 
+      - name: Remove old-named release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete-asset build-latest "TomatoNovelDownloader-Android-${TND_VERSION}.apk" -y || true
+          gh release delete-asset build-latest "TomatoNovelDownloader-iOS-${TND_VERSION}-unsigned.ipa" -y || true
+
       - name: Publish latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-latest
-          name: "Tomato-Novel-Mobile v2.5.2"
+          name: "Tomato Novel Downloader Mobile v2.5.2"
           body: |
             Android APK + iOS 未签名 IPA，由 GitHub Actions 自动构建。
 
-            - **Android**：`TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
-            - **iOS**：`TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
+            - **Android**：`TomatoNovelDownloaderMobile-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
+            - **iOS**：`TomatoNovelDownloaderMobile-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
 
             基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 构建。
           files: dist/*
