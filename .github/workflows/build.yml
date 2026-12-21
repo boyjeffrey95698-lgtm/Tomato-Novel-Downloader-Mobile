@@ -135,6 +135,7 @@ jobs:
           mv "rust/Tomato-Novel-Downloader-${TND_VERSION#v}" rust/tnd
           cp rust/tnd/Cargo_no_official.toml rust/tnd/Cargo.toml
           python3 scripts/prepare_ios_rust.py rust/tnd ios/rust/ios_ffi.rs
+          python3 scripts/patch_ios_mobile_ux.py rust/tnd
 
       - name: Build Rust static library for iOS
         working-directory: rust/tnd
