@@ -2,6 +2,15 @@ plugins {
     id 'com.android.application'
 }
 
+def wrapperVersionName = rootProject.file('../VERSION').text.trim()
+def wrapperVersionParts = wrapperVersionName.tokenize('.')
+if (wrapperVersionParts.size() != 3) {
+    throw new GradleException("VERSION must be x.y.z, got: ${wrapperVersionName}")
+}
+def wrapperVersionCode = (wrapperVersionParts[0] as int) * 10000 +
+        (wrapperVersionParts[1] as int) * 100 +
+        (wrapperVersionParts[2] as int)
+
 android {
     namespace 'com.tomato.downloader'
     compileSdk 34
@@ -10,13 +19,17 @@ android {
         applicationId "com.tomato.downloader"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "2.5.2"
+        versionCode wrapperVersionCode
+        versionName wrapperVersionName
 
         ndk {
             // 只打包官方 Release 提供的两个 Android 架构
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {
