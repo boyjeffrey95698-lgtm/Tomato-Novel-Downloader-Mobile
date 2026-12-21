@@ -123,9 +123,9 @@ fn api_error(status: StatusCode, message: impl Into<String>) -> (StatusCode, Jso
 """
 
 APP_UPDATE_RS_FALLBACK = r"""const WRAPPER_BUILD_INFO_URL: &str =
-    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Mobile/releases/download/build-latest/build-info.txt";
+    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/download/build-latest/build-info.txt";
 const WRAPPER_RELEASES_URL: &str =
-    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Mobile/releases/latest";
+    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest";
 
 fn current_wrapper_build_id() -> String {
     option_env!("TND_WRAPPER_BUILD_ID")
@@ -141,7 +141,7 @@ pub(crate) async fn api_app_update() -> Result<Json<Value>, (StatusCode, Json<Va
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Tomato-Novel-Mobile-iOS")
+        .user_agent("Tomato-Novel-Downloader-Mobile-iOS")
         .build()
         .map_err(|err| api_update_error(format!("更新检查初始化失败: {err}")))?;
 
@@ -171,7 +171,7 @@ pub(crate) async fn api_app_update() -> Result<Json<Value>, (StatusCode, Json<Va
     let latest_tag = format!("build-{remote_short}");
     let (latest_name, latest_body) = if has_update {
         (
-            "Tomato-Novel-Mobile 新构建",
+            "Tomato Novel Downloader Mobile 新构建",
             format!(
                 "发现新的封装版构建（{}）。当前安装版本为 {}，请点击“打开 Release”下载最新安装包后重新安装。",
                 remote_short, local_short
@@ -179,7 +179,7 @@ pub(crate) async fn api_app_update() -> Result<Json<Value>, (StatusCode, Json<Va
         )
     } else {
         (
-            "Tomato-Novel-Mobile 封装版",
+            "Tomato Novel Downloader Mobile 封装版",
             "当前已是最新的封装版构建。".to_string(),
         )
     };
@@ -293,6 +293,15 @@ def patch_ios_web_ui(src: pathlib.Path) -> None:
     app_js_path = src / "ui" / "web" / "templates" / "app.js"
 
     html = index_path.read_text(encoding="utf-8")
+    old_title = "<title>Tomato Novel Downloader</title>"
+    if old_title not in html:
+        raise RuntimeError("upstream page title not found in index.html")
+    html = html.replace(
+        old_title, "<title>Tomato Novel Downloader Mobile</title>", 1
+    )
+    if "Tomato DL" not in html:
+        raise RuntimeError("upstream brand text not found in index.html")
+    html = html.replace("Tomato DL", "Tomato Novel Downloader Mobile", 1)
     nav_open = '<nav class="nav">'
     nav_close = "</nav>"
     nav_start = html.index(nav_open) + len(nav_open)
@@ -463,7 +472,7 @@ def main() -> int:
     app_css = src / "ui" / "web" / "templates" / "app.css"
     if mobile_css.is_file() and app_css.is_file():
         css = app_css.read_text(encoding="utf-8")
-        marker = "/* Tomato-Novel-Mobile: mobile layout patch */"
+        marker = "/* Tomato Novel Downloader Mobile: mobile layout patch */"
         if marker not in css:
             css += "\n\n" + marker + "\n" + mobile_css.read_text(encoding="utf-8") + "\n"
             app_css.write_text(css, encoding="utf-8")
