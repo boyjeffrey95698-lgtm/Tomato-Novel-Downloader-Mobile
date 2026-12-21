@@ -1,5 +1,15 @@
+import java.util.Base64
+
 plugins {
     id 'com.android.application'
+}
+
+// 固定发布签名：从仓库里的 base64 文本解码出同一把密钥，保证后续版本可直接覆盖安装。
+def releaseKeystoreFile = file('tomato-release.jks')
+def releaseKeystoreB64 = file('tomato-release.jks.b64')
+if (!releaseKeystoreFile.exists() && releaseKeystoreB64.exists()) {
+    releaseKeystoreFile.parentFile.mkdirs()
+    releaseKeystoreFile.bytes = Base64.getMimeDecoder().decode(releaseKeystoreB64.text)
 }
 
 def wrapperVersionName = rootProject.file('../VERSION').text.trim()
@@ -32,12 +42,21 @@ android {
         buildConfig true
     }
 
+    signingConfigs {
+        release {
+            storeFile releaseKeystoreFile
+            storePassword "tomato-mobile-release"
+            keyAlias "tomato-mobile"
+            keyPassword "tomato-mobile-release"
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             shrinkResources false
-            // 个人侧载使用：用 CI 自动生成的 debug key 签名，保证 APK 可直接安装
-            signingConfig signingConfigs.debug
+            // 固定签名密钥：同一把 key 持续签名，新版本才能直接覆盖安装旧版本
+            signingConfig signingConfigs.release
         }
         debug {
             minifyEnabled false
