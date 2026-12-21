@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 
+from search_ux_patch import apply_search_ux
+
 PREFIX = """/* Tomato-Novel-Mobile: Android compatibility build of upstream app.js.
    Transpiled to Chrome 61 syntax so old Android System WebView can run it;
    the original upstream file is still served to desktop / iOS. */
@@ -83,6 +85,7 @@ def main():
     source = src.read_text(encoding="utf-8")
     source = source.replace("if (!hash) hash = '#status';", "if (!hash) hash = '#search';", 1)
     source = source.replace("if (hint) hint.textContent = '已是最新版本';", "if (hint) hint.textContent = '已是最新封装版';", 1)
+    source = apply_search_ux(source)
     source += "\n\n" + MOBILE_UI_PATCH + "\n"
     with tempfile.TemporaryDirectory() as td:
         tmp_in = pathlib.Path(td) / "app.input.js"
