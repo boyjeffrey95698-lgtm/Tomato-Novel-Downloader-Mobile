@@ -54,6 +54,7 @@
 - `DownloadHelper`：接管 WebView 的下载链接（带 WebView Cookie），保存到公共下载目录 `Download/TomatoNovel`（Android 10+ 走 MediaStore）。
 - 启动图标：`mipmap-anydpi-v26` 自适应图标 + 各密度 PNG（`ic_launcher / ic_launcher_round / ic_launcher_foreground`），由 `scripts/make_icons.py` 生成，桌面必定显示图标。
 - 移动端界面：`mobile/mobile.css` 作为 asset 打进 APK，`MainActivity` 在页面加载完成后注入，侧边栏变为顶部胶囊导航，长路径/URL 自动换行，表格在卡片内横向滚动，输入框 16px 防止聚焦缩放。
+- 搜索交互：`scripts/search_ux_patch.py` 为双端补上「搜索中…」按钮状态、加载行、结果数量/耗时与失败提示，并防止连续点击时旧结果覆盖新结果。
 - 最小系统 Android 8.0（API 26）。
 
 ### iOS 实现要点
@@ -61,11 +62,12 @@
 - 上游 `src/main.rs` → `src/lib.rs`，暴露 `cli_main_from(args)`；新增 `src/ios_ffi.rs`（`tomato_ios_start(data_dir)` 起 `--server` 线程）；Cargo 增加 `[lib] crate-type = ["rlib", "staticlib"]`。
 - 构建使用 `Cargo_no_official.toml`（`no-official-api` 模式）+ `docker` feature（禁用自更新）。⚠️ **上游默认的 `official-api` 依赖是非开源的 `Tomato-Novel-Official-API` crate，公开源码无法编译官方 API 模式**。因此 iOS 版：
   - 目录/书籍信息：网页解析可用；
-  - 正文：需在 Web UI「配置 → API 列表」里填入可用的第三方 `api_endpoints` 才能下载（`use_official_api` 会被忽略）；
-  - 搜索、段评不可用。
+  - 搜索：由 `prepare_ios_rust.py` 的公共搜索接口回退提供，可用；
+  - 正文：需在 Web UI「配置 → 完整配置 → 第三方 API → 正文 API 地址」里填入可用的第三方 `api_endpoints` 才能下载；
+  - 不能用的功能不再显示：设置中已移除官方 API 开关、段评、评论图片/头像、有声书、下载后自动打开和旧版 CLI UI；状态页的「检查封装版更新」改为检查本仓库 GitHub Release 的 `build-info.txt`，自更新按钮隐藏。
   - Android 版内置的是官方预编译二进制，不受此限制，搜索/正文开箱即用。
 - 启动图标：`App/Assets.xcassets/AppIcon.appiconset` 提供完整尺寸 AppIcon（含 1024×1024），已开启 `ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon` 并在 Info.plist 写入 `CFBundleIconName`，修复安装后桌面无图标的问题。
-- 移动端界面：`prepare_ios_rust.py` 会把 `mobile/mobile.css` 追加到上游 `app.css` 再编译进静态库，iOS 上直接生效，不再有文字溢出屏幕。
+- 移动端界面：`prepare_ios_rust.py` 会把 `mobile/mobile.css` 追加到上游 `app.css` 再编译进静态库并打上 `tnm-ios` 标记，iOS 上直接生效，不再有文字溢出屏幕。
 - Swift 侧：App 启动后调 `tomato_ios_start(Documents 路径)`，轮询 `http://127.0.0.1:18423/` 就绪后 WKWebView 加载；`Content-Disposition: attachment` 响应交给 `WKDownload` 保存到 Documents；Info.plist 开启 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中查看。
 
 ## 本地构建
@@ -73,8 +75,6 @@
 ```bash
 # Android（需 JDK 17 + Android SDK + Gradle 8.7+）
 cd android
-# 生成图标（首次或改图标后执行一次）
-python3 ../scripts/make_icons.py
 # 先把官方二进制放到 app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libTomatoCore.so
 gradle assembleRelease
 
