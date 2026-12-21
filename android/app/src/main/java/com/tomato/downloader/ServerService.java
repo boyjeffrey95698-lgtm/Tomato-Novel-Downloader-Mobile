@@ -83,7 +83,7 @@ public class ServerService extends Service {
         }
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID, "下载服务", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("保持 Tomato Novel Downloader Mobile 本地服务运行");
+        channel.setDescription("保持番茄小说下载器本地服务运行");
         channel.setShowBadge(false);
         nm.createNotificationChannel(channel);
     }
@@ -107,7 +107,7 @@ public class ServerService extends Service {
 
         return new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_tomato)
-                .setContentTitle("Tomato Novel Downloader Mobile")
+                .setContentTitle("番茄小说下载器")
                 .setContentText("本地服务运行中，点按返回应用")
                 .setContentIntent(contentIntent)
                 .setOngoing(true)

@@ -25,7 +25,7 @@ import java.net.URLDecoder;
 
 /**
  * 接管 WebView 里的文件下载（Web UI 的“下载 / 打包下载”链接），
- * 用 App 自己发 HTTP 请求（带上 WebView 的 Cookie），保存到系统“下载/TomatoNovelDownloaderMobile”。
+ * 用 App 自己发 HTTP 请求（带上 WebView 的 Cookie），保存到系统“下载/TomatoNovel”。
  */
 final class DownloadHelper {
     private static final String TAG = "TomatoMobileDownload";
@@ -101,7 +101,7 @@ final class DownloadHelper {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
         values.put(MediaStore.Downloads.MIME_TYPE, mime);
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TomatoNovelDownloaderMobile");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TomatoNovel");
         values.put(MediaStore.Downloads.IS_PENDING, 1);
 
         Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -120,7 +120,7 @@ final class DownloadHelper {
         values.clear();
         values.put(MediaStore.Downloads.IS_PENDING, 0);
         resolver.update(uri, values, null, null);
-        return "已保存到 下载/TomatoNovelDownloaderMobile/" + fileName;
+        return "已保存到 下载/TomatoNovel/" + fileName;
     }
 
     private static String saveToAppExternal(Context ctx, InputStream in, String fileName) throws Exception {
@@ -128,7 +128,7 @@ final class DownloadHelper {
         if (base == null) {
             base = new File(ctx.getFilesDir(), "downloads");
         }
-        File dir = new File(base, "TomatoNovelDownloaderMobile");
+        File dir = new File(base, "TomatoNovel");
         if (!dir.exists()) {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
