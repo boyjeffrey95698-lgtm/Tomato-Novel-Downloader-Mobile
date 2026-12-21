@@ -123,7 +123,7 @@ fn api_error(status: StatusCode, message: impl Into<String>) -> (StatusCode, Jso
 """
 
 APP_UPDATE_RS_FALLBACK = r"""const WRAPPER_BUILD_INFO_URL: &str =
-    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/download/build-latest/build-info.txt";
+    "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest/download/build-info.txt";
 const WRAPPER_RELEASES_URL: &str =
     "https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest";
 

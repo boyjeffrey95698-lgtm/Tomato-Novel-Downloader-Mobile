@@ -8,28 +8,28 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | [`releases/TomatoNovelDownloaderMobile-Android-v1.0.5.apk`](releases/TomatoNovelDownloaderMobile-Android-v1.0.5.apk) | 约 8.5 MB，内置 arm64-v8a + armeabi-v7a 官方核心，固定签名可直接安装（Android 8.0+） |
-| iOS | [`releases/TomatoNovelDownloaderMobile-iOS-v1.0.5-unsigned.ipa`](releases/TomatoNovelDownloaderMobile-iOS-v1.0.5-unsigned.ipa) | 约 6.1 MB，arm64，**未签名**，需要自行签名安装 |
+| Android | [`releases/TomatoNovelDownloaderMobile-Android-v1.0.6.apk`](releases/TomatoNovelDownloaderMobile-Android-v1.0.6.apk) | 约 8.5 MB，内置 arm64-v8a + armeabi-v7a 官方核心，可直接安装（Android 8.0+） |
+| iOS | [`releases/TomatoNovelDownloaderMobile-iOS-v1.0.6-unsigned.ipa`](releases/TomatoNovelDownloaderMobile-iOS-v1.0.6-unsigned.ipa) | 约 6.1 MB，arm64，**未签名**，需要自行签名安装 |
 
-两个文件同时保存在仓库 `releases/` 目录和 `build-latest` Release 附件里，每次推送 `main` 自动重新构建并覆盖更新。
+当前版本和所有历史版本都保存在 [Releases](https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases) 页面，每个版本对应独立 tag 和 APK / IPA 附件。
 
 把 [zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader)（v2.5.2，Rust 重写版）封装成手机 App：
 
 - **Android**：WebView 套壳，内置官方 Android 原生二进制（`TomatoNovelDownloader-Android_arm64 / arm32`），App 启动时在本地 `127.0.0.1:18423` 拉起 `--server` Web UI，用 WebView 打开；前台服务保活，下载文件保存到系统「下载/TomatoNovel」。
-- **iOS**：把上游源码编译为 iOS 静态库（`aarch64-apple-ios`），暴露 `tomato_ios_start()` C 接口，Swift WKWebView 套壳 App 进程内启动本地 axum 服务；未签名 IPA，需要自签。
+- **iOS**：把上游源码编译为 iOS 静态库（`aarch64-apple-ios`），暴露 `tomato_ios_start()` C 接口，Swift WKWebView 套壳 App 进程内启动本地 axum 服务；未签名 IPA，需要自签（Sideloadly / AltStore / SideStore 等）。
 
 ## 目录结构
 
 ```
 .
-├── .github/workflows/build.yml   # 自动构建 APK + 未签名 IPA，产物发布到 build-latest Release
+├── .github/workflows/build.yml   # 自动构建 APK + 未签名 IPA，按版本发布独立 Release
 ├── android/                      # Android 套壳工程（Gradle 8.7 + AGP 8.5.2，无第三方依赖）
 ├── ios/                          # iOS 套壳工程（XcodeGen 生成 Xcode 工程）
 │   ├── project.yml
 │   ├── App/                      # Swift 源码、Info.plist、桥接头文件
 │   └── rust/ios_ffi.rs           # Rust 侧 FFI 入口（注入上游源码）
-├── releases/                     # 最近一次构建的 APK / IPA（由 Actions 自动提交更新）
-├── VERSION                       # 项目自身版本号（当前 1.0.5，独立于上游内核版本）
+├── releases/                     # 历代版本的 APK / IPA（由 Actions 自动提交，永久保留）
+├── VERSION                       # 项目自身版本号（当前 1.0.6，独立于上游内核版本）
 ├── mobile/mobile.css             # 移动端界面适配样式（iOS 追加进 app.css，Android 注入 WebView）
 ├── scripts/make_icons.py         # 生成 iOS AppIcon 与 Android 各密度启动图标
 ├── scripts/apply_version.py      # 同步 / 递增项目版本号（--bump 自动递增 patch）
@@ -45,16 +45,16 @@
 
 | Job | Runner | 产物 |
 | --- | --- | --- |
-| `android` | `ubuntu-latest` | `TomatoNovelDownloaderMobile-Android-v1.0.5.apk`（arm64-v8a + armeabi-v7a，固定发布密钥签名，可直接安装并覆盖升级） |
-| `ios` | `macos-15` | `TomatoNovelDownloaderMobile-iOS-v1.0.5-unsigned.ipa`（arm64，未签名） |
+| `android` | `ubuntu-latest` | `TomatoNovelDownloaderMobile-Android-v1.0.6.apk`（arm64-v8a + armeabi-v7a，固定发布密钥签名，可直接安装并覆盖升级） |
+| `ios` | `macos-15` | `TomatoNovelDownloaderMobile-iOS-v1.0.6-unsigned.ipa`（arm64，未签名） |
 
-成功产物会更新到仓库 `releases/` 目录和 `build-latest` 正式 Release（Latest）的 Assets；App 图标由 `scripts/make_icons.py` 在构建时生成并自动提交；失败时 Job 会自动创建 Issue 附带日志尾部。
+成功产物会更新到仓库 `releases/` 目录，并为当前版本创建独立 Release（tag 为 `v版本号`，最新版自动标为 Latest）；App 图标由 `scripts/make_icons.py` 在构建时生成并自动提交；失败时 Job 会自动创建 Issue 附带日志尾部。
 
 ### 版本号规则
 
 - 上游内核版本由 Workflow 的 `TND_VERSION` 固定（当前 `v2.5.2`），只用于下载上游源码与官方二进制。
-- 项目自身版本由仓库根目录 `VERSION` 管理，当前 `1.0.5`；Android `versionName/versionCode`、iOS `MARKETING_VERSION/CURRENT_PROJECT_VERSION`、App 状态页版本号、APK/IPA 文件名和 Release 标题全部跟随它。
-- **之后每次修改项目，都先执行 `python3 scripts/apply_version.py --bump` 递增版本号**（`1.0.4 → 1.0.5 → 1.0.6 …`），再推送构建；Release 会自动清理旧版本资产，只保留当前版本 APK / IPA。
+- 项目自身版本由仓库根目录 `VERSION` 管理，当前 `1.0.6`；Android `versionName/versionCode`、iOS `MARKETING_VERSION/CURRENT_PROJECT_VERSION`、App 状态页版本号、APK/IPA 文件名和 Release 标题全部跟随它。
+- **之后每次修改项目，都先执行 `python3 scripts/apply_version.py --bump` 递增版本号**（`1.0.5 → 1.0.6 → 1.0.7 …`），再推送构建；每次构建发布新版本 Release，旧版本 Release 与 `releases/` 目录中的历史产物全部保留，不再删除。
 
 ### Android 实现要点
 
@@ -64,7 +64,7 @@
 - `DownloadHelper`：接管 WebView 的下载链接（带 WebView Cookie），保存到公共下载目录 `Download/TomatoNovel`（Android 10+ 走 MediaStore）。
 - 启动图标：`mipmap-anydpi-v26` 自适应图标 + 各密度 PNG（`ic_launcher / ic_launcher_round / ic_launcher_foreground`），由 `scripts/make_icons.py` 生成，桌面必定显示图标。
 - 固定签名：仓库内置 `android/app/tomato-release.jks.b64`，Gradle 构建时解码为固定密钥签名 APK，后续版本签名一致，可直接覆盖安装；首次从旧的临时签名版本切换到该版本需要卸载一次。
-- 移动端界面：`mobile/mobile.css` 作为 asset 打进 APK，`MainActivity` 在页面加载完成后注入，侧边栏变为顶部胶囊导航，长路径/URL 自动换行，表格在卡片内横向滚动，输入框 16px 防止聚焦缩放。
+- 移动端界面：`mobile/mobile.css` 作为 asset 打进 APK，`MainActivity` 在页面加载完成后注入，侧边栏变为顶部胶囊导航，长路径/URL 自动换行，表格改为卡片式排版、在屏幕内完整显示，输入框 16px 防止聚焦缩放。
 - 搜索交互：`scripts/search_ux_patch.py` 为双端补上「搜索中…」按钮状态、加载行、结果数量/耗时与失败提示，并防止连续点击时旧结果覆盖新结果。
 - 最小系统 Android 8.0（API 26）。
 
@@ -79,7 +79,7 @@
   - Android 版内置的是官方预编译二进制，不受此限制，搜索/正文开箱即用。
 - 启动图标：`App/Assets.xcassets/AppIcon.appiconset` 提供完整尺寸 AppIcon（含 1024×1024），已开启 `ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon` 并在 Info.plist 写入 `CFBundleIconName`，修复安装后桌面无图标的问题。
 - 移动端界面：`prepare_ios_rust.py` 会把 `mobile/mobile.css` 追加到上游 `app.css` 再编译进静态库并打上 `tnm-ios` 标记，iOS 上直接生效，不再有文字溢出屏幕。
-- Swift 侧：App 启动后调 `tomato_ios_start(Documents 路径)`，轮询 `http://127.0.0.1:18423/` 就绪后 WKWebView 加载；`Content-Disposition: attachment` 响应交给 `WKDownload` 保存到 Documents；Info.plist 开启 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中查看。
+- Swift 侧：App 启动后调 `tomato_ios_start(Documents 路径)`，轮询 `http://127.0.0.1:18423/` 就绪后 WKWebView 加载；下载链接由原生 URLSession 保存到 Documents；Info.plist 开启 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 中查看。
 
 ## 本地构建
 
