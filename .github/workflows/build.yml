@@ -188,7 +188,7 @@ jobs:
             echo
             echo '### Rust log'
             echo '```'
-            tail -n 120 "$GITHUB_WORKSPACE/build-android.log" 2>/dev/null || true
+            tail -n 120 "$GITHUB_WORKSPACE/build-ios-rust.log" 2>/dev/null || echo "no rust log captured"
             echo '```'
             echo '### Xcode log'
             echo '```'
