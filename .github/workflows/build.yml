@@ -250,7 +250,6 @@ jobs:
             exit 0
           fi
           mkdir -p releases
-          rm -f releases/*.apk releases/*.ipa
           cp -f "${files[@]}" releases/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -265,37 +264,19 @@ jobs:
             done
           fi
 
-      - name: Remove outdated release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WRAPPER_VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          keep_apk="TomatoNovelDownloaderMobile-Android-v${WRAPPER_VERSION}.apk"
-          keep_ipa="TomatoNovelDownloaderMobile-iOS-v${WRAPPER_VERSION}-unsigned.ipa"
-          gh release view build-latest --json assets --jq '.assets[].name' 2>/dev/null | while IFS= read -r name; do
-            [ -z "$name" ] && continue
-            if [ "$name" = "$keep_apk" ] || [ "$name" = "$keep_ipa" ] || [ "$name" = "build-info.txt" ]; then
-              continue
-            fi
-            echo "Removing outdated release asset: $name"
-            gh release delete-asset build-latest "$name" -y || true
-          done
-
-      - name: Publish latest release
+      - name: Publish versioned release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-latest
+          tag_name: v${{ steps.version.outputs.version }}
           name: "Tomato Novel Downloader Mobile v${{ steps.version.outputs.version }}"
           body: |
             Android APK + iOS 未签名 IPA，由 GitHub Actions 自动构建。
 
             - **项目版本**：`v${{ steps.version.outputs.version }}`（独立版本号，不再沿用上游版本号）
             - **Android**：`TomatoNovelDownloaderMobile-Android-v${{ steps.version.outputs.version }}.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
-            - **iOS**：`TomatoNovelDownloaderMobile-iOS-v${{ steps.version.outputs.version }}-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
+            - **iOS**：`TomatoNovelDownloaderMobile-iOS-v${{ steps.version.outputs.version }}-unsigned.ipa`（arm64，未签名，iOS 15+，需要自行签名安装，可以查询教程视频；默认首页为搜索/下载）
 
-            应用显示名保持为「番茄小说下载器」；基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 内核构建。
+            应用显示名保持为「番茄小说下载器」；基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 内核构建。所有历史版本均保留在 Releases 页面。
           files: dist/*
           prerelease: false
           make_latest: true
