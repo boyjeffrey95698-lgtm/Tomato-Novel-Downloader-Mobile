@@ -13,7 +13,7 @@ import java.net.URL;
  * App 进程可以直接 exec 它。
  */
 final class ServerManager {
-    private static final String TAG = "TomatoServer";
+    private static final String TAG = "TomatoMobileServer";
     static final int PORT = 18423;
     static final String BASE_URL = "http://127.0.0.1:" + PORT + "/";
     private static final String BINARY_NAME = "libTomatoCore.so";

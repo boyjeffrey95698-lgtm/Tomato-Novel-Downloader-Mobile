@@ -25,10 +25,10 @@ import java.net.URLDecoder;
 
 /**
  * 接管 WebView 里的文件下载（Web UI 的“下载 / 打包下载”链接），
- * 用 App 自己发 HTTP 请求（带上 WebView 的 Cookie），保存到系统“下载/TomatoNovel”。
+ * 用 App 自己发 HTTP 请求（带上 WebView 的 Cookie），保存到系统“下载/TomatoNovelDownloaderMobile”。
  */
 final class DownloadHelper {
-    private static final String TAG = "TomatoDownload";
+    private static final String TAG = "TomatoMobileDownload";
 
     private DownloadHelper() {
     }
@@ -44,7 +44,7 @@ final class DownloadHelper {
             String result = fetchAndSave(appCtx, url, userAgent, contentDisposition, fileName, mimetype);
             new Handler(Looper.getMainLooper()).post(
                     () -> Toast.makeText(appCtx, result, Toast.LENGTH_LONG).show());
-        }, "tomato-download").start();
+        }, "tomato-mobile-download").start();
     }
 
     private static String fetchAndSave(Context ctx, String url, String userAgent, String contentDisposition,
@@ -101,7 +101,7 @@ final class DownloadHelper {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
         values.put(MediaStore.Downloads.MIME_TYPE, mime);
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TomatoNovel");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TomatoNovelDownloaderMobile");
         values.put(MediaStore.Downloads.IS_PENDING, 1);
 
         Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -120,7 +120,7 @@ final class DownloadHelper {
         values.clear();
         values.put(MediaStore.Downloads.IS_PENDING, 0);
         resolver.update(uri, values, null, null);
-        return "已保存到 下载/TomatoNovel/" + fileName;
+        return "已保存到 下载/TomatoNovelDownloaderMobile/" + fileName;
     }
 
     private static String saveToAppExternal(Context ctx, InputStream in, String fileName) throws Exception {
@@ -128,7 +128,7 @@ final class DownloadHelper {
         if (base == null) {
             base = new File(ctx.getFilesDir(), "downloads");
         }
-        File dir = new File(base, "TomatoNovel");
+        File dir = new File(base, "TomatoNovelDownloaderMobile");
         if (!dir.exists()) {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
