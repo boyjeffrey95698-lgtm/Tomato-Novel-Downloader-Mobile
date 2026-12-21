@@ -482,3 +482,16 @@ html.tnm-android #appUpdateHint {
     min-height: 44px;
   }
 }
+
+/* ---------- Wrapper update UI ---------- */
+html.tnm-ios #appSelfUpdate,
+html.tnm-android #appSelfUpdate {
+  display: none !important;
+}
+
+html.tnm-ios #appUpdateHint,
+html.tnm-android #appUpdateHint {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

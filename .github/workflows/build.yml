@@ -130,6 +130,8 @@ jobs:
 
       - name: Build Rust static library for iOS
         working-directory: rust/tnd
+        env:
+          TND_WRAPPER_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}
         run: |
           set -o pipefail
           cargo build --release --lib --target aarch64-apple-ios \
@@ -186,7 +188,7 @@ jobs:
             echo
             echo '### Rust log'
             echo '```'
-            tail -n 120 "$GITHUB_WORKSPACE/build-ios-rust.log" 2>/dev/null || echo "no rust log captured"
+            tail -n 120 "$GITHUB_WORKSPACE/build-android.log" 2>/dev/null || true
             echo '```'
             echo '### Xcode log'
             echo '```'
@@ -219,6 +221,10 @@ jobs:
         run: |
           python3 -m pip install --quiet --user pillow || python3 -m pip install --quiet --break-system-packages pillow
           python3 scripts/make_icons.py
+
+      - name: Write iOS build info
+        if: needs.ios.result == 'success'
+        run: printf '%s\n' "${{ github.sha }}-${{ github.run_id }}" > dist/build-info.txt
 
       - name: Commit artifacts into repository
         run: |
@@ -253,7 +259,7 @@ jobs:
             Android APK + iOS 未签名 IPA，由 GitHub Actions 自动构建。
 
             - **Android**：`TomatoNovelDownloader-Android-v2.5.2.apk`（arm64-v8a + armeabi-v7a，Android 8.0+，可直接安装）
-            - **iOS**：`TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装）
+            - **iOS**：`TomatoNovelDownloader-iOS-v2.5.2-unsigned.ipa`（arm64，未签名，iOS 15+，需 Sideloadly / AltStore 自签安装；支持搜索、检查封装版更新，默认首页为搜索/下载）
 
             基于上游 [@zhongbai2333/Tomato-Novel-Downloader](https://github.com/zhongbai2333/Tomato-Novel-Downloader) v2.5.2 构建。
           files: dist/*
