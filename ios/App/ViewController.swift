@@ -207,7 +207,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        showToast("下载完成，已保存到「文件」App → 我的 iPhone → 番茄小说下载器")
+        showToast("下载完成，已保存到「文件」App → 我的 iPhone → Tomato Novel Downloader Mobile")
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {

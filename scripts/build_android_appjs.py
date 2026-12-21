@@ -18,7 +18,7 @@ import tempfile
 
 from search_ux_patch import apply_search_ux
 
-PREFIX = """/* Tomato-Novel-Mobile: Android compatibility build of upstream app.js.
+PREFIX = """/* Tomato Novel Downloader Mobile: Android compatibility build of upstream app.js.
    Transpiled to Chrome 61 syntax so old Android System WebView can run it;
    the original upstream file is still served to desktop / iOS. */
 (function () {
@@ -51,8 +51,19 @@ PREFIX = """/* Tomato-Novel-Mobile: Android compatibility build of upstream app.
 """
 
 
-MOBILE_UI_PATCH = """// Tomato-Novel-Mobile: make Search the default home section and move Status to the end.
+MOBILE_UI_PATCH = """// Tomato Novel Downloader Mobile: update title/brand, make Search the default home section and move Status to the end.
 (function () {
+  try {
+    document.title = 'Tomato Novel Downloader Mobile';
+    var brand = document.querySelector('.brand');
+    if (brand) {
+      var nodes = brand.childNodes;
+      for (var bi = nodes.length - 1; bi >= 0; bi--) {
+        if (nodes[bi].nodeType === 3) brand.removeChild(nodes[bi]);
+      }
+      brand.appendChild(document.createTextNode('Tomato Novel Downloader Mobile'));
+    }
+  } catch (e) {}
   try {
     var nav = document.querySelector('.nav');
     var statusLink = nav && nav.querySelector('a[href="#status"]');
