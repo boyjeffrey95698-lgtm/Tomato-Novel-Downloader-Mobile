@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(false);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        ws.setUserAgentString(ws.getUserAgentString() + " TomatoNovelDownloaderMobile/2.5.2");
+        ws.setUserAgentString(ws.getUserAgentString() + " TomatoNovelApp/" + BuildConfig.VERSION_NAME);
 
         CookieManager.getInstance().setAcceptCookie(true);
 
@@ -175,9 +175,10 @@ public class MainActivity extends Activity {
                     }
                     // 安卓封装版不再请求上游 GitHub API 检查更新，避免国内网络超时报错。
                     if (local && "/api/app_update".equals(path)) {
-                        String json = "{\"current\":\"2.5.2\",\"current_tag\":\"v2.5.2\","
-                                + "\"latest_tag\":\"v2.5.2\",\"latest_name\":\"Tomato Novel Downloader Mobile\","
-                                + "\"latest_body\":\"安卓封装版由 Tomato Novel Downloader Mobile 项目发布，更新请查看项目 GitHub Releases。\","
+                        String version = BuildConfig.VERSION_NAME;
+                        String json = "{\"current\":\"" + version + "\",\"current_tag\":\"v" + version + "\","
+                                + "\"latest_tag\":\"v" + version + "\",\"latest_name\":\"番茄小说下载器\","
+                                + "\"latest_body\":\"安卓封装版由 Tomato Novel Downloader Mobile 项目发布，当前版本 v" + version + "，更新请查看项目 GitHub Releases。\","
                                 + "\"latest_url\":\"https://github.com/boyjeffrey95698-lgtm/Tomato-Novel-Downloader-Mobile/releases/latest\","
                                 + "\"published_at\":null,\"has_update\":false,\"has_hotfix\":false,\"docker_build\":false}";
                         Map<String, String> headers = new HashMap<>();
@@ -315,7 +316,7 @@ public class MainActivity extends Activity {
                 .append("nb.addEventListener('click',function(e){")
                 .append("if(e){e.preventDefault();}")
                 .append("var h=document.getElementById('appUpdateHint');")
-                .append("if(h){h.textContent='当前为安卓封装版 v2.5.2（基于上游 Tomato Novel Downloader v2.5.2）。更新由 Tomato Novel Downloader Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}")
+                .append("if(h){h.textContent='当前为安卓封装版 v" + BuildConfig.VERSION_NAME + "（基于上游 Tomato Novel Downloader v2.5.2）。更新由 Tomato Novel Downloader Mobile 项目的 GitHub Actions 构建发布，请前往项目的 GitHub Releases 页面下载新安装包。';}")
                 .append("});}");
         js.append("})();");
         view.evaluateJavascript(js.toString(), null);
