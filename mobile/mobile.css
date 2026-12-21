@@ -1,1 +1,584 @@
-PLACEHOLDER_CSS
+/* ==========================================================================
+   Tomato-Novel-Mobile — mobile layout patch
+   Shared by the iOS (appended to upstream app.css) and Android (injected by
+   MainActivity from assets/mobile.css) wrappers. Keeps the upstream Web UI
+   untouched while making it fit phone screens without overflowing text.
+   ========================================================================== */
+
+:root {
+  --tnm-radius: 14px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Long paths / URLs / filenames must never push the layout off-screen */
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+code {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.text-pre-wrap,
+.previewDesc,
+.small,
+.k,
+.previewInfo h4,
+.badge {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+a {
+  overflow-wrap: anywhere;
+}
+
+button,
+.nav a,
+.config-tab,
+.theme-toggle {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* ---------- Sidebar → compact sticky app header ---------- */
+  .sidebar {
+    position: sticky;
+    top: 0;
+    left: auto;
+    right: auto;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand footer"
+      "nav nav";
+    align-items: center;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    background: var(--surface);
+    z-index: 300;
+  }
+
+  .brand {
+    grid-area: brand;
+    min-width: 0;
+    padding: 10px 14px 6px;
+    gap: 8px;
+    font-size: 1.02rem;
+    border-bottom: none;
+    white-space: nowrap;
+  }
+
+  .sidebar-footer {
+    grid-area: footer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px 6px 0;
+    border-top: none;
+  }
+
+  .sidebar-footer .free-notice {
+    display: none;
+  }
+
+  .theme-toggle {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--btn-default-bg);
+  }
+
+  .theme-toggle span {
+    display: none;
+  }
+
+  .nav {
+    grid-area: nav;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    min-width: 0; /* lets the strip scroll instead of widening the page */
+    gap: 6px;
+    padding: 4px 12px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav a {
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--btn-default-bg);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .nav a svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .nav a.active {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  /* ---------- Main content ---------- */
+  .main-content {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: auto;
+    margin-left: 0;
+    padding: 14px 12px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .section.active {
+    animation: none;
+  }
+
+  h2 {
+    font-size: 1.22rem;
+    margin-bottom: 14px;
+  }
+
+  h3 {
+    font-size: 1.02rem;
+    margin-bottom: 12px;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 100%;
+    padding: 14px;
+    border-radius: var(--tnm-radius);
+    margin-bottom: 14px;
+  }
+
+  /* ---------- Rows & inline info ---------- */
+  .row {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .row > * {
+    min-width: 0;
+  }
+
+  .row .k {
+    min-width: 0;
+    flex: 0 0 auto;
+    font-size: 0.86rem;
+  }
+
+  .row code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  /* ---------- Form controls (16px avoids iOS focus zoom) ---------- */
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  select,
+  textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 10px 12px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
+
+  input[type="checkbox"] {
+    min-height: 0;
+    width: 22px;
+    height: 22px;
+  }
+
+  button {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+
+  button.sm {
+    min-height: 32px;
+    padding: 5px 12px;
+  }
+
+  .form-inline-stretch {
+    width: 100%;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .form-inline-stretch input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .form-inline-stretch button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* ---------- Tables: scroll inside the rounded container ---------- */
+  .table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--tnm-radius);
+    margin-bottom: 14px;
+  }
+
+  .table {
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  .table th {
+    padding: 9px 10px;
+    font-size: 0.74rem;
+  }
+
+  .table td {
+    padding: 10px;
+    white-space: normal;
+  }
+
+  #jobs .table-wrap .table,
+  #history .table-wrap .table,
+  #updates .table-wrap .table {
+    min-width: 640px;
+  }
+
+  #search .table-wrap .table {
+    min-width: 480px;
+  }
+
+  #library .table-wrap .table {
+    min-width: 100%;
+  }
+
+  .col-action-sm {
+    width: 76px;
+  }
+
+  .col-action-md {
+    width: 92px;
+  }
+
+  /* ---------- Config page ---------- */
+  .config-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin-bottom: 14px;
+  }
+
+  .config-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .config-tab {
+    flex: 0 0 auto;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+
+  .config-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 12px 0;
+  }
+
+  .config-field .field-label {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .config-field input[type="checkbox"] {
+    align-self: flex-start;
+  }
+
+  .voiceRow select,
+  .voiceRow input {
+    flex: 1 1 150px;
+    max-width: 100%;
+  }
+
+  .configRaw textarea {
+    height: 46vh;
+    height: 46dvh;
+    min-height: 260px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  /* ---------- Modals / preview ---------- */
+  .modal {
+    padding: 12px;
+  }
+
+  .modalCard {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88vh;
+    max-height: 88dvh;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 18px;
+  }
+
+  .previewCard,
+  .configCard {
+    max-width: 100%;
+  }
+
+  .modalHeader {
+    margin-bottom: 14px;
+  }
+
+  .modalHeader h3 {
+    font-size: 1.02rem;
+  }
+
+  .previewHeader {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .previewCover {
+    width: 84px;
+    height: 112px;
+  }
+
+  .previewInfo {
+    min-width: 0;
+  }
+
+  .previewInfo h4 {
+    font-size: 1.08rem;
+    text-align: left;
+  }
+
+  .previewDesc {
+    padding: 12px;
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+
+  .previewActions {
+    position: sticky;
+    bottom: -2px;
+    gap: 8px;
+    margin: 16px -4px -4px;
+    padding: 12px 4px 4px;
+    background: var(--surface);
+  }
+
+  .previewActions button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+
+  /* ---------- Misc helpers ---------- */
+  .pad-40 {
+    padding: 24px 8px;
+  }
+
+  .max-w-280,
+  .voiceRow select,
+  .voiceRow input {
+    max-width: 100%;
+  }
+
+  .link-primary {
+    margin-right: 0;
+  }
+
+  .text-right {
+    text-align: left;
+  }
+}
+/* ---------- Android wrapper: hide upstream self-update UI ---------- */
+html.tnm-android #appUpdateBanner {
+  display: none !important;
+}
+
+html.tnm-android #appUpdateHint {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  /* Keep bottom action buttons of modal dialogs reachable (e.g. IID warning) */
+  .modalCard > .row:last-child {
+    position: sticky;
+    bottom: -18px;
+    z-index: 2;
+    margin: 14px -16px -18px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border-light);
+    flex-wrap: nowrap;
+  }
+
+  .modalCard > .row:last-child > button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+}
+
+/* ---------- Wrapper update UI ---------- */
+html.tnm-ios #appSelfUpdate,
+html.tnm-android #appSelfUpdate {
+  display: none !important;
+}
+
+html.tnm-ios #appUpdateHint,
+html.tnm-android #appUpdateHint {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Search loading & result feedback ---------- */
+#searchHint.tnm-searching {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+#searchHint.tnm-search-error {
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+}
+
+#searchForm button.tnm-searching {
+  opacity: 0.82;
+  cursor: progress;
+}
+
+#searchForm button.tnm-searching::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: tnm-spin 0.75s linear infinite;
+}
+
+.tnm-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border: 2px solid var(--primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -3px;
+  animation: tnm-spin 0.75s linear infinite;
+}
+
+.search-loading-row td {
+  padding: 22px 12px !important;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.search-empty-row td {
+  padding: 24px 12px !important;
+  text-align: center;
+  line-height: 1.8;
+}
+
+.search-error-row td {
+  padding: 18px 12px !important;
+  text-align: center;
+  line-height: 1.8;
+  color: var(--danger, #dc2626);
+}
+
+.tnm-search-title {
+  font-weight: 600;
+}
+
+.tnm-search-meta {
+  margin-top: 3px;
+}
+
+.tnm-search-abstract {
+  margin-top: 4px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+@keyframes tnm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #searchForm button.tnm-searching::before,
+  .tnm-spinner {
+    animation-duration: 1.8s;
+  }
+}
