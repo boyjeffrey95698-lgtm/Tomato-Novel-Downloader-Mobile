@@ -5,6 +5,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     private var webView: WKWebView!
     private var downloadScriptHandler: WeakScriptMessageHandler?
+    private var deleteScriptHandler: WeakScriptMessageHandler?
     private let activity = UIActivityIndicatorView(style: .large)
     private let statusLabel = UILabel()
     private let retryButton = UIButton(type: .system)
@@ -24,8 +25,14 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
-        let wrapperScript = WKUserScript(source: "document.documentElement.classList.add('tnm-ios');",
-                                         injectionTime: .atDocumentEnd,
+        let wrapperScript = WKUserScript(source: """
+            (function () {
+              function mark() { try { document.documentElement.classList.add('tnm-ios'); } catch (e) {} }
+              mark();
+              document.addEventListener('DOMContentLoaded', mark);
+            })();
+            """,
+                                         injectionTime: .atDocumentStart,
                                          forMainFrameOnly: true)
         config.userContentController.addUserScript(wrapperScript)
         config.userContentController.addUserScript(WKUserScript(
@@ -35,6 +42,9 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let downloadHandler = WeakScriptMessageHandler(self)
         downloadScriptHandler = downloadHandler
         config.userContentController.add(downloadHandler, name: "tnmDownload")
+        let deleteHandler = WeakScriptMessageHandler(self)
+        deleteScriptHandler = deleteHandler
+        config.userContentController.add(deleteHandler, name: "tnmDelete")
 
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -81,6 +91,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     deinit {
         pollTimer?.invalidate()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "tnmDownload")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "tnmDelete")
     }
 
     private static let downloadBridgeScript = """
@@ -111,6 +122,10 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "tnmDelete" {
+            handleDeleteMessage(message.body)
+            return
+        }
         guard message.name == "tnmDownload",
               let body = message.body as? [String: Any],
               let raw = body["url"] as? String,
@@ -122,7 +137,80 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         startNativeDownload(url: url)
     }
 
+    // MARK: - Native library deletion
+
+    private func handleDeleteMessage(_ body: Any) {
+        guard let dict = body as? [String: Any],
+              let id = dict["id"] as? String,
+              let root = dict["root"] as? String,
+              let rel = dict["rel"] as? String else {
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = ViewController.performSandboxDelete(root: root, rel: rel)
+            DispatchQueue.main.async {
+                guard let self = self, let webView = self.webView else { return }
+                let idJson = ViewController.jsonString(id)
+                let messageJson = ViewController.jsonString(result.message)
+                let okText = result.ok ? "true" : "false"
+                let js = "window.__tnmNativeDeleteResult && window.__tnmNativeDeleteResult(\(idJson), \(okText), \(messageJson));"
+                webView.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
+    }
+
+    private static func performSandboxDelete(root: String, rel: String) -> (ok: Bool, message: String) {
+        let fm = FileManager.default
+        let trimmedRel = rel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedRel.isEmpty {
+            return (false, "路径为空")
+        }
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).standardizedFileURL
+        let rootURL = URL(fileURLWithPath: root, isDirectory: true).standardizedFileURL
+        let rootPath = rootURL.path
+        if rootPath != home.path && !rootPath.hasPrefix(home.path + "/") {
+            return (false, "拒绝删除应用目录之外的文件")
+        }
+        let target = rootURL.appendingPathComponent(trimmedRel).standardizedFileURL
+        let targetPath = target.path
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        if targetPath == rootPath || !targetPath.hasPrefix(prefix) {
+            return (false, "路径无效")
+        }
+        if !fm.fileExists(atPath: targetPath) {
+            return (false, "文件不存在或已被删除")
+        }
+        do {
+            try fm.removeItem(at: target)
+            return (true, "")
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+
+    private static func jsonString(_ value: String) -> String {
+        if let data = try? JSONSerialization.data(withJSONObject: [value], options: []),
+           let arrayText = String(data: data, encoding: .utf8),
+           arrayText.count >= 2 {
+            return String(arrayText.dropFirst().dropLast())
+        }
+        return "\"\""
+    }
+
     private func startNativeDownload(url: URL) {
+        if url.path.hasPrefix("/download/") {
+            let rel = String(url.path.dropFirst("/download/".count))
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let fileURL = docs.appendingPathComponent(rel).standardizedFileURL
+            let docsPrefix = docs.standardizedFileURL.path.hasSuffix("/")
+                ? docs.standardizedFileURL.path
+                : docs.standardizedFileURL.path + "/"
+            if fileURL.path.hasPrefix(docsPrefix),
+               FileManager.default.fileExists(atPath: fileURL.path) {
+                presentExportSheet(for: fileURL, displayPath: rel)
+                return
+            }
+        }
         var request = URLRequest(url: url)
         request.timeoutInterval = 600
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -142,7 +230,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
             }
             let name = self.resolvedDownloadFilename(response: response, url: url)
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let dest = self.uniqueDestination(in: docs, filename: name)
+            let dest = self.destinationReplacingExisting(in: docs, filename: name)
             do {
                 try FileManager.default.moveItem(at: tempURL, to: dest)
                 self.showToast("下载完成，已保存到「文件」App → 我的 iPhone → 番茄小说下载器")
@@ -196,6 +284,46 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
             name += ".zip"
         }
         return name
+    }
+
+    private func presentExportSheet(for fileURL: URL, displayPath: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            if let presented = self.presentedViewController {
+                presented.dismiss(animated: false) { [weak self] in
+                    self?.showExportAlert(for: fileURL, displayPath: displayPath)
+                }
+            } else {
+                self.showExportAlert(for: fileURL, displayPath: displayPath)
+            }
+        }
+    }
+
+    private func showExportAlert(for fileURL: URL, displayPath: String) {
+        let alert = UIAlertController(
+            title: "文件已保存",
+            message: "该文件已在「文件」App → 我的 iPhone → 番茄小说下载器 → \(displayPath)\n无需重复下载。",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "知道了", style: .cancel))
+        alert.addAction(UIAlertAction(title: "分享/导出", style: .default) { [weak self] _ in
+            guard let self = self else { return }
+            let sheet = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            if let popover = sheet.popoverPresentationController {
+                popover.sourceView = self.view
+                popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.maxY, width: 1, height: 1)
+            }
+            self.present(sheet, animated: true)
+        })
+        self.present(alert, animated: true)
+    }
+
+    private func destinationReplacingExisting(in directory: URL, filename: String) -> URL {
+        let dest = directory.appendingPathComponent(filename)
+        if FileManager.default.fileExists(atPath: dest.path) {
+            try? FileManager.default.removeItem(at: dest)
+        }
+        return dest
     }
 
     private func uniqueDestination(in directory: URL, filename: String) -> URL {
